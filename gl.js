@@ -34,26 +34,33 @@ void main(){vec2 q=p;vec2 sd=q-u_shock.xy;float sl=length(sd);q-=sd/max(sl,1.)*u
  if(u_fever>0.){float r=length(q-vec2(234,430));vec3 hv=.55+.45*cos(vec3(0,2.1,4.2)+a*2.+u_t*4.-r*.01);float sp=smoothstep(-.35,.35,sin(a*10.-u_t*3.+r*.012));c=mix(c,hv*(.45+.55*sp)*(1.+.3*u_beat),u_fever*.5);}
  c*=1.+.02*u_beat;c*=1.-.42*pow(length((p-vec2(200,380))/vec2(max(420.,u_res.x/u_view.z*.62),620)),2.2);o=vec4(c,1);}`;
 const BLIT = HEAD + `in vec2 p;uniform sampler2D u_bg;out vec4 o;void main(){vec2 f=gl_FragCoord.xy/u_res;o=texture(u_bg,f);}`;
-const CUP = HEAD + `in vec2 p;uniform sampler2D u_bg;uniform int u_mode;uniform float u_lv,u_surge;uniform float u_h[22];out vec4 o;
+const CUP = HEAD + `in vec2 p;uniform sampler2D u_bg;uniform int u_mode;uniform float u_lv,u_surge;uniform float u_h[22];uniform vec3 u_j;out vec4 o;
 void main(){float d=box(p);float aa=.7;
  if(u_mode==0){float i=1.-smoothstep(-aa,aa,d);vec2 f=gl_FragCoord.xy/u_res;vec3 b=texture(u_bg,(f-.5)*.86+.5).rgb;b*=mix(.34,.17,u_fever);b+=vec3(.02,.03,.06);float e=exp(d/16.);b+=vec3(.5,.75,.9)*e*.16;b*=1.-.35*smoothstep(500.,176.,p.y)*.5;o=vec4(b,1)*i*.93;return;}
- float x=clamp((p.x-u_cup.x)/(u_cup.y-u_cup.x),0.,1.)*21.;int k=int(min(floor(x),20.));float wv=mix(u_h[k],u_h[k+1],smoothstep(0.,1.,x-float(k)))+sin(u_t*2.+p.x*.055)*min(1.8,u_lv*.1);
- float fade=min(1.,u_lv/14.),top=u_cup.w-u_lv+wv*fade,far=top-(5.+1.6*sin(u_t*1.3+p.x*.04+2.))*fade,dep=p.y-top,in0=1.-smoothstep(-aa,aa,d);
- vec2 cp=vec2(p.x,p.y*1.5)*.03;float ca=ns(cp+vec2(u_t*.22,u_t*.1))+ns(cp*1.7-vec2(u_t*.16,-u_t*.13));ca=pow(1.-abs(ca-1.)*1.25,7.);ca=clamp(ca,0.,1.);
- float dn=clamp(dep/250.,0.,1.);
- if(u_mode==1){ // the body of the water, painted behind the slimes
+ // slime juice: one thick, glossy goo in the colour of the last burst (u_j)
+ float x=clamp((p.x-u_cup.x)/(u_cup.y-u_cup.x),0.,1.)*21.;int k=int(min(floor(x),20.));float wv=mix(u_h[k],u_h[k+1],smoothstep(0.,1.,x-float(k)));
+ float fade=min(1.,u_lv/16.);wv+=3.2*sin(p.x*.038+u_t*.55)+2.4*sin(p.x*.071-u_t*.4+1.7)+1.2*sin(p.x*.13+u_t*.7);
+ float wall=min(p.x-u_cup.x,u_cup.y-p.x);float cling=(13.+4.*sin(u_t*.5+p.x*.3))*exp(-max(wall,0.)/7.); // creeps up the glass
+ float top=u_cup.w-u_lv+(wv-cling)*fade,far=top-(8.+2.*sin(u_t*.6+p.x*.05+2.))*fade,dep=p.y-top,in0=1.-smoothstep(-aa,aa,d);
+ vec2 q=p*.017+vec2(0.,-u_t*.035);vec2 wp=vec2(ns(q*1.6+u_t*.05),ns(q*1.6+7.3-u_t*.04));float sw=ns(q*vec2(1.3,2.1)+wp*2.2);float dn=clamp(dep/240.,0.,1.);
+ vec3 lit=mix(u_j,vec3(1),.34),dark=u_j*u_j*.42+u_j*.20;
+ if(u_mode==1){
   float i=in0*smoothstep(-aa,aa,p.y-far);if(i<=0.){o=vec4(0);return;}
-  vec3 c=mix(vec3(.12,.74,.98),vec3(.02,.34,.80),smoothstep(0.,.55,dn));c=mix(c,vec3(.02,.17,.52),smoothstep(.45,1.,dn));
-  float sh=pow(.5+.5*sin((p.x+dep*.35)*.045+sin(u_t*.35)*2.),4.);c+=vec3(.10,.22,.24)*sh*exp(-dep/110.);c+=vec3(.16,.30,.30)*ca*(.25+.75*exp(-dep/90.));
-  c+=vec3(.10,.25,.3)*exp(d/9.)*.5;
-  for(int L=0;L<2;L++){float s=L==0?30.:19.;vec2 q=p+vec2(sin(p.y*.05+u_t)*2.,u_t*(L==0?20.:13.));vec2 id=floor(q/s);float r=h1(id+float(L)*7.);vec2 f=fract(q/s)-.5-(vec2(r,h1(id+5.))-.5)*.5;float R=.05+.10*r,l=length(f);float ring=smoothstep(R,R-.04,l)*(.18+.82*smoothstep(R-.07,R-.01,l));ring+=smoothstep(.035,.0,length(f+R*.4));c+=vec3(.6,.85,.95)*ring*.5*step(.74,r)*smoothstep(4.,16.,dep);}
-  float face=1.-smoothstep(-aa,aa,dep);c=mix(c,mix(vec3(.62,.95,1.),vec3(.28,.82,1.),smoothstep(-6.,0.,dep)),face); // the top, seen slightly from above
-  o=vec4(min(c,1.),1)*i*.94;return;}
- // a thin clear sheet in front: slimes keep their own colours
+  vec3 c=mix(u_j*.92,dark,smoothstep(0.,1.05,dn));c=mix(c,lit*.86,smoothstep(.50,.72,sw)*(.52-.22*dn));c=mix(c,dark,smoothstep(.46,.2,sw)*.45); // lazy marbled swirls
+  c+=u_j*exp(-dep/26.)*.30;c+=lit*exp(d/7.)*.22;
+  for(int L=0;L<2;L++){float s=L==0?74.:43.;vec2 b=p+vec2(sin(p.y*.03+u_t*.6+float(L))*2.5,u_t*(L==0?6.:4.));vec2 id=floor(b/s);float r=h1(id+float(L)*7.),r2=h1(id+5.);if(r<.70)continue;vec2 f=fract(b/s)-.5-(vec2(r2,h1(id+9.))-.5)*.4;float R=.10+.16*r2,l=length(f),px=1.2/s,in1=smoothstep(R+px,R-px,l)*smoothstep(6.,20.,dep);
+   vec3 bc=mix(u_j*.9,lit,.35+.65*smoothstep(R*.45,R,l));c=mix(c,bc,in1*.62);c=mix(c,vec3(1),smoothstep(R*.30,R*.16,length(f-vec2(-R*.36,-R*.40)))*in1*.85);}
+  float face=1.-smoothstep(-aa,aa,dep);c=mix(c,mix(lit,u_j,smoothstep(-8.,1.,dep)*.55),face);
+  o=vec4(min(c,1.),1)*i*.97;return;}
  float i=in0*smoothstep(-aa,aa,dep);if(i<=0.){o=vec4(0);return;}
- vec3 c=mix(vec3(.30,.80,1.),vec3(.03,.36,.85),smoothstep(0.,.8,dn));float al=mix(.10,.24,dn);
- vec3 add=vec3(.55,.85,.9)*ca*.17*(.3+.7*exp(-dep/90.));add+=vec3(.35,.7,.8)*exp(-dep/6.)*.35;float line=exp(-pow(dep-1.3,2.)/1.5);
- vec3 rgb=c*al+add;rgb=mix(rgb,vec3(.93,1.,1.),line*.92);al=max(al,line*.92);o=vec4(min(rgb,1.),al)*i;}`;
+ // in front: a light tint so slimes stay readable, then a fat shiny lip along the top
+ float dr=pow(ns(vec2(p.x*.055+u_t*.03,1.7)),2.)*30.+pow(ns(vec2(p.x*.11,u_t*.12+4.)),3.)*12.,edge=7.+dr*min(1.,u_lv/50.); // the lip hangs down in slow drips
+ float lip=1.-smoothstep(edge-1.6,edge+.6,dep);float al=mix(.10,.26,dn);vec3 c=mix(u_j,dark,dn*.7);
+ c=mix(c,mix(mix(lit,u_j,smoothstep(0.,9.,dep)),u_j*.78,smoothstep(edge-6.,edge,dep)*.7),lip);al=max(al,lip*.80);
+ float gl=smoothstep(2.5,1.3,abs(dep-4.8)+3.*smoothstep(.62,.44,ns(vec2(p.x*.045+u_t*.10,3.1))));float under=smoothstep(2.6,0.,abs(dep-edge-2.))*.26;
+ c=mix(c,dark,under*(1.-gl));al=max(al,under);c=mix(c,vec3(1),gl*.92);al=max(al,gl*.92);
+ float side=smoothstep(3.2,1.6,abs(wall-11.))*smoothstep(16.,34.,dep)*smoothstep(0.,30.,u_lv-dep-26.)*.34;c=mix(c,vec3(1),side);al=max(al,side);
+ o=vec4(min(c,1.),1)*al*i;}`;
 const BV = HEAD + `layout(location=0)in vec2 a_p;layout(location=1)in vec4 a_n;layout(location=2)in vec2 a_u;layout(location=3)in vec3 a_c;layout(location=4)in vec4 a_f;layout(location=5)in vec2 a_g;
 out vec2 p,u;out vec4 n,f;out vec2 g;out vec3 col;void main(){vec2 q=a_p;vec2 d=q-u_shock.xy;float l=length(d);q+=d/max(l,1.)*u_shock.w*9.*exp(-pow((l-u_shock.z)/40.,2.));p=a_p;u=a_u;n=a_n;f=a_f;g=a_g;col=a_c;vec2 s=(q*u_view.z+u_view.xy)/u_res*2.-1.;gl_Position=vec4(s.x,-s.y,0,1);}`;
 const BF = HEAD + `in vec2 p,u;in vec4 n,f;in vec2 g;in vec3 col;uniform sampler2D u_bg;uniform int u_mat;out vec4 o;
@@ -121,7 +128,7 @@ class GL {
     const g = this.g, w = Math.max(2, Math.round(s.w / 3)), h = Math.max(2, Math.round(s.h / 3)); if (this.tw !== w || this.th !== h) { this.tw = w; this.th = h; g.bindTexture(g.TEXTURE_2D, this.tx); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, this.tx, 0); }
     g.disable(g.BLEND); g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.viewport(0, 0, w, h); this.use(this.pBg, { ...s, w, h, ox: s.ox * w / s.w, oy: s.oy * h / s.h, k: s.k * w / s.w }); g.bindVertexArray(this.vq); g.drawArrays(g.TRIANGLES, 0, 3); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, s.w, s.h); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.tx); this.use(this.pBlit, s); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
   }
-  cup(s, mode, lv = 0, waves) { const g = this.g, u = this.pCup.u; this.use(this.pCup, s); g.uniform1i(u.u_mode, mode); if (mode) { g.uniform1f(u.u_lv, lv); g.uniform1fv(u.u_h, waves); } g.bindVertexArray(this.vq); g.drawArrays(g.TRIANGLES, 0, 3); }
+  cup(s, mode, lv = 0, waves, juice) { const g = this.g, u = this.pCup.u; this.use(this.pCup, s); g.uniform1i(u.u_mode, mode); if (mode) { g.uniform1f(u.u_lv, lv); g.uniform1fv(u.u_h, waves); g.uniform3fv(u.u_j, juice); } g.bindVertexArray(this.vq); g.drawArrays(g.TRIANGLES, 0, 3); }
 }
 GL.px = new Float32Array(120); GL.py = new Float32Array(120); GL.us = new Float32Array(120); GL.vs = new Float32Array(120);
 window.Pic = { GL, WORLDS, LOOKS, COL, hex };

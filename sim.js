@@ -10,9 +10,10 @@ const CFG = {
   POP_TIME: 0.38, COOLDOWN: 0.5, LOSE_TIME: 3,
   GOO: 5.8,                             // liquid height added per popped slime
   CHAIN_DRAIN: 7, CHAIN_WINDOW: 2.6, POUR: 5.5,
-  FLOAT: 2.1, MELT: 9, THICK: .9, CREEP: 1, RECOVER: 1.1, // MELT = how far matches sink together; THICK = how syrupy (lower is thicker)
+  FLOAT: 2.1, MELT: 9, THICK: .93, CREEP: 1, RECOVER: 1.1, // MELT = how far matches sink together; THICK = how syrupy (lower is thicker)
   RAINBOW_EVERY: 25,
-  SOFT: .7, CLING: 90, SETTLE: 45, DRAG: .1, SAG: 9, // SOFT scales every slime's springiness; CLING = pull between matches; SETTLE/DRAG = how slow slimes come to rest; SAG = most a shape may settle
+  BOUNCE: .34,                          // how much of a landing springs back as a hop (0 = none)
+  SOFT: .8, CLING: 90, SETTLE: 45, DRAG: .1, SAG: 9, // SOFT scales every slime's springiness; CLING = pull between matches; SETTLE/DRAG = how slow slimes come to rest; SAG = most a shape may settle
 };
 const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2, i));
 const sup = (a, rx, ry, p) => { const c = Math.cos(a), s = Math.sin(a); return [rx * Math.sign(c) * Math.abs(c) ** (2 / p), ry * Math.sign(s) * Math.abs(s) ** (2 / p)]; };
@@ -27,7 +28,7 @@ const TYPES = [
   { name: 'Boomer', k: .02, mu: .6, pts: ring(14, a => [27 * Math.cos(a), 27 * Math.sin(a)]) },
 ];
 TYPES[5].pts = TYPES[0].pts;
-const BOMB = 6;
+const BOMB = 6, meanVy = b => { let v = 0; for (let i = 0; i < b.n; i++) v += b.vy[i]; return v / b.n; };
 const RAINBOW = 5, NX = new Float64Array(24), NY = new Float64Array(24);
 const areaOf = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 TYPES[5].pts = null; for (const t of new Set(TYPES)) { if (t.name === 'Rainbow') continue; let x = 0, y = 0; for (const p of t.pts) { x += p[0]; y += p[1]; } x /= t.pts.length; y /= t.pts.length; t.pts = t.pts.map(p => [p[0] - x, p[1] - y]); }
@@ -108,7 +109,7 @@ class Sim {
     if (this.feverT > 0) { this.feverT = Math.max(0, this.feverT - dt); this.fever = this.feverT / 9; if (!this.feverT) this.events.push({ e: 'feverend' }); }
     for (const b of B) if (b.type === BOMB && b.hit) { this.boom(b); break; }
     for (const b of this.bodies) { b.bite = Math.max(0, b.bite - dt); b.ax = b.ay = 0; }
-    this.step2(dt, h, this.bodies);
+    const all = this.bodies, was = all.map(meanVy); this.step2(dt, h, all); all.forEach((b, i) => this.hop(b, was[i], dt));
   }
   step2(dt, h, B) {
     // matching slimes that touch cling and slowly sink into each other
@@ -120,6 +121,10 @@ class Sim {
     for (let s = 0; s < CFG.SUB; s++) this.sub(h, pairs, s % 2 === 0);
     for (const b of B) this.creep(b, dt);
     this.match(pairs, dt); if (this.toy) return; this.danger(dt); this.drift(dt);
+  }
+  hop(b, v0, dt) { // a landing is stored while the slime squashes, then let go as a small hop
+    if (!b.hit || b.type === BOMB) return; const v = meanVy(b); if (v0 > 25) b.load = (b.load || 0) + Math.max(0, v0 + CFG.G * dt - v);
+    if (b.load && v < 20) { if (b.load > 130) { const up = Math.min(270, b.load * CFG.BOUNCE); for (let i = 0; i < b.n; i++) b.vy[i] -= up; } b.load = 0; }
   }
   creep(b, dt) { // a squashed slime gradually settles into its squashed shape, and eases back when freed
     const c = Math.cos(b.ang) / b.grow, s = Math.sin(b.ang) / b.grow, p = CFG.CREEP * dt, r = CFG.RECOVER * dt;
