@@ -1,0 +1,123 @@
+// Slime Drop: modes, screens, progress and input. Other players, ads and payments in here are all simulated.
+{
+const { Sim, CFG, RAINBOW, BOMB, rng } = Slime, { WORLDS, LOOKS, COL } = Pic, $ = i => document.getElementById(i), CX = (CFG.L + CFG.R) / 2, HOME_FLOOR = 449;
+const view = new View($('gl'), $('fx')), store = { get(k, d) { try { return JSON.parse(localStorage['sd.' + k]) ?? d; } catch { return d; } }, set(k, v) { try { localStorage['sd.' + k] = JSON.stringify(v); } catch { } } };
+const NAMES = ['mossy_kai', 'bean.queen', 'tofu44', 'nightowlzz', 'jellyfishjo', 'plumcake', 'notafrog', 'kiki.wav', 'soggytoast', 'zed0', 'marzipan', 'gloopdad', 'pixelpear', 'yams4eva', 'sir.squish', 'ottertime', 'lunaaa_x', 'crumbz', 'biscuit77', 'wobblebee'];
+const GOALS = [['pop', 'Pop 60 slimes', 60, 40], ['pop', 'Pop 150 slimes', 150, 80], ['chain', 'Get 5 double bursts', 5, 60], ['fever', 'Trigger Fever 2 times', 2, 60], ['big', 'Burst 7 at once', 7, 60], ['score', 'Score 1,000 in one run', 1000, 70], ['score', 'Score 2,000 in one run', 2000, 120], ['speed', 'Reach speed 6', 6, 60], ['daily', 'Play the daily run', 1, 40], ['saved', 'Escape the line 2 times', 2, 70]];
+const pick = a => a[Math.floor(Math.random() * a.length)], fmt = n => Math.round(n).toLocaleString('en-GB'), day = (o = 0) => { const d = new Date(); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }, today = () => day(), hash = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; };
+const set = Object.assign({ sound: true, music: true, buzz: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, letgo: false }, store.get('set', {})), save = () => store.set('set', set);
+let coins = store.get('coins', 0), owned = store.get('looks', ['jelly']), look = store.get('look', 'jelly'), streak = store.get('streak', { d: '', n: 0 });
+let goals = store.get('goals3', null); if (!goals || goals.some(g => !GOALS[g.i])) { goals = [{ i: 0, p: 0 }, { i: 3, p: 0 }, { i: 2, p: 0 }]; }
+
+let sim, mode = 'menu', paused = false, aim = CX, last = CX, lean = 0, clock = 0, slow = 0, stop = 0, used = false, result = null, warnAt = 0, shown = 0, worldNow = 0, stageNow = 1, homeAt = 0, homeN = 0, firstRun = !store.get('seen', false);
+Snd.set(set.sound); Snd.setMusic(set.music); view.calm = set.calm; view.mat = Math.max(0, LOOKS.findIndex(l => l[0] === look));
+
+const buzz = p => { if (set.buzz) try { navigator.vibrate?.(p); } catch { } };
+function toast(s) { const d = document.createElement('div'); d.textContent = s; $('toast').append(d); setTimeout(() => d.remove(), 2900); }
+function bump(key, v, max) { let ch = false; goals.forEach((g, k) => { const G = GOALS[g.i]; if (G[0] !== key || g.p >= G[2]) return; g.p = max ? Math.max(g.p, v) : g.p + v; ch = true; if (g.p >= G[2]) { g.p = G[2]; g.done = 1; toast('Goal done: ' + G[1]); Snd.win(); } }); if (ch) store.set('goals3', goals); }
+function pay(n) { coins += n; store.set('coins', coins); }
+
+// ---------- starting and stopping ----------
+function begin(m) { if (m === 'daily') { store.set('daily', { d: today(), score: 0 }); if (streak.d !== today()) { streak = { d: today(), n: streak.d === day(-1) ? streak.n + 1 : 1 }; store.set('streak', streak); } bump('daily', 1); } start(m); }
+function start(m) {
+  mode = m; const menu = m === 'menu'; sim = menu ? new Sim(1, { L: 0, R: 400, FLOOR: HOME_FLOOR, CORNER: 0, toy: true }) : new Sim(m === 'daily' ? hash('slime' + today()) : Math.floor(Math.random() * 1e9));
+  view.reset(); paused = used = false; result = null; slow = stop = 0; aim = last = CX; shown = 0; stageNow = 1; homeAt = 0; homeN = 0; worldNow = menu ? Math.floor(Math.random() * 5) : m === 'daily' ? hash(today()) >>> 0 : 0; worldNow %= 5; view.world(worldNow, true); Snd.st.world = worldNow; Snd.st.playing = !menu; Snd.st.heat = 0; Snd.st.fever = false;
+  $('hud').hidden = menu; $('home').hidden = !menu; sheet(''); document.documentElement.style.setProperty('--ac', WORLDS[worldNow].css); $('hand').hidden = $('tip').hidden = !(firstRun && m === 'play'); if (firstRun && m === 'play') $('tip').textContent = set.letgo ? 'Drag to steer. Let go to drop.' : 'Drag to steer. Tap to drop fast.';
+  if (menu) home();
+}
+function dailyBoard(score) { const r = rng(hash(today()) ^ 5), l = [...NAMES].sort(() => r() - .5).slice(0, 9).map(n => ({ n, s: 250 + Math.floor(r() * 190) * 10 })); if (score != null) l.push({ n: 'You', me: 1, s: score }); return l.sort((a, b) => b.s - a.s); }
+
+// ---------- screens ----------
+function sheet(h) { $('sheet').innerHTML = h ? `<div class="card">${h}</div>` : ''; $('sheet').hidden = !h; $('sheet').scrollTop = 0; Snd.st.muffle = h ? 1 : 0; }
+const btn = (a, t, cls = '', sm = '') => `<button class="b ${cls}" data-a="${a}">${t}${sm && `<small>${sm}</small>`}</button>`, link = (a, t) => `<button class="link" data-a="${a}">${t}</button>`, title = t => `<h2 class="t">${t}</h2>`, money = () => `<span class="pill"><i class="coin"></i>${fmt(coins)}</span>`;
+const list = (l, n = 10) => { const i = l.findIndex(p => p.me), s = l.slice(0, n); if (i >= n) s[n - 1] = l[i]; return `<ol>${s.map(p => `<li class="${p.me ? 'me' : ''}"><span>${l.indexOf(p) + 1}</span><span>${p.n}</span><span>${fmt(p.s)}</span></li>`).join('')}</ol>`; };
+const icons = () => document.querySelectorAll('canvas[data-t]').forEach(c => { const px = c.width = c.height = 168; view.icon(c, +c.dataset.t, { mat: c.dataset.m ? +c.dataset.m : undefined, mood: c.dataset.mood, span: c.dataset.span ? +c.dataset.span : 84, set: { hit: false } }); });
+const svg = { goals: '<path d="M4 6l2 2 3-4M4 14l2 2 3-4M13 6h7M13 14h7M13 21h7M4 21h4"/>', looks: '<path d="M12 3c5 0 9 3.500 9 8 0 3-2 5-5 5h-2c-2 0-2 2-1 3s0 2-1 2c-5 0-9-4-9-9s4-9 9-9z"/><path d="M8 9h.01M12 7h.01M16 9h.01M7 14h.01" stroke-width="3.500"/>', how: '<path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18h.01"/><circle cx="12" cy="12" r="10"/>', settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>' };
+function home() {
+  const best = store.get('best', 0), d = store.get('daily', {}), done = d.d === today(), ready = goals.some(g => g.done), st = streak.d === today() || streak.d === day(-1) ? streak.n : 0;
+  $('home').innerHTML = `<button class="pill" data-a="looks" style="left:4%;top:1.2%" aria-label="${fmt(coins)} coins, open looks"><i class="coin"></i>${fmt(coins)}</button>${st ? `<div class="pill" style="right:4%;top:1.2%">Daily streak ${st}</div>` : ''}
+<button id="play" class="b lime t" data-a="play">Play<small>${best ? 'Best ' + fmt(best) : 'Endless run'}</small></button>
+<div id="modes"><button class="b sky" data-a="daily"><canvas data-t="5" data-span="78"></canvas>Daily<small>${done ? fmt(d.score) + ' today' : 'One go'}</small></button><button class="b pink" data-a="looks"><canvas data-t="4" data-span="78"></canvas>Looks<small>${owned.length} of ${LOOKS.length} unlocked</small></button></div>
+<nav id="nav">${[['goals', 'Goals'], ['how', 'Guide'], ['settings', 'Settings']].map(([a, n]) => `<button data-a="${a}"><svg viewBox="0 0 24 24" aria-hidden="true">${svg[a].replace(/(\d)\.(\d)00/g, '$1.$2')}</svg>${n}${a === 'goals' && ready ? '<span class="dot"></span>' : ''}</button>`).join('')}</nav>`; icons();
+}
+const toggle = (k, n) => `<button class="row" role="switch" aria-checked="${!!set[k]}" data-a="toggle" data-k="${k}">${n}<span class="sw"></span></button>`;
+const S = {
+  goals() { sheet(`<div class="head">${title('Goals')}${money()}</div>${goals.map((g, k) => { const G = GOALS[g.i]; return `<div class="goal ${g.done ? 'done' : ''}"><div class="head"><b>${G[1]}</b><span style="white-space:nowrap"><i class="coin"></i> ${G[3]}</span></div>${g.done ? `<button class="b sun" data-a="claim" data-k="${k}" style="margin-top:7px">Collect</button>` : `<i style="--w:${g.p / G[2] * 100}%"></i><span class="dim">${fmt(g.p)} of ${fmt(G[2])}</span>`}</div>`; }).join('')}<p class="dim">Collect one and a new goal takes its place.</p>${btn('back', 'Done', 'lime')}`); },
+  looks() { sheet(`<div class="head">${title('Looks')}${money()}</div><p>Same slimes, same physics, new outfit.</p><div class="looks">${LOOKS.map(([k, n, c], i) => `<button data-a="look" data-k="${k}" aria-pressed="${look === k}"><canvas data-t="${[0, 3, 2, 4, 4, 1][i]}" data-m="${i}"></canvas>${n}<br>${owned.includes(k) ? (look === k ? 'Wearing' : 'Wear') : `<i class="coin"></i> ${c}`}</button>`).join('')}</div><p class="dim" id="lookmsg">Earn coins from runs and goals.</p>${btn('back', 'Done', 'lime')}`); icons(); },
+  how() { const rows = [[0, 'Slimes drift down by themselves. Drag to steer, then tap or flick down to drop one fast.'], [1, 'Get five of a kind touching. They burst into liquid, which slowly fills the tank.'], [4, 'Two bursts close together drain liquid. Bursts also fill Fever: for 9 seconds you only need four, and points double.'], [5, 'Mimic copies the first slime it touches and links every match it grazes.'], [6, 'Boomer blows up the moment it hits something, and takes everything close with it.']]; sheet(`${title('Guide')}<div class="how">${rows.map(([t, s]) => `<canvas data-t="${t}" data-span="88"></canvas><p>${s}</p>`).join('')}</div><p class="dim">Slimes over the line for 3 seconds ends the run.</p>${btn('back', 'Got it', 'lime')}`); icons(); },
+  settings() { sheet(`${title('Settings')}${toggle('music', 'Music')}${toggle('sound', 'Sound effects')}${toggle('buzz', 'Vibration')}${toggle('letgo', 'Drop when I let go')}${toggle('calm', 'Calmer effects')}${mode === 'menu' ? `<button class="row" role="switch" aria-checked="${store.get('noads', false)}" data-a="noads">Remove ads (pretend buy)<span class="sw"></span></button><div class="two">${btn('redaily', 'Reset daily', '', 'For testing')}${btn('gift', 'Get 500 coins', '', 'For testing')}</div><p class="dim">Prototype: other players, ads and payments are simulated.</p>${btn('back', 'Done', 'lime')}` : btn('pauseBack', 'Back', 'lime')}`); },
+  daily() { const d = store.get('daily', {}), done = d.d === today(); sheet(`${title(done ? 'Played today' : 'Daily run')}<p>${done ? 'New slimes tomorrow. Here is how you did.' : 'Everyone gets the same slimes in the same order. You get one scored go, so leaving early counts.'}</p>${list(dailyBoard(done ? d.score : null))}<p class="dim">Other scores are samples.</p>${done ? btn('back', 'Back', 'lime') : btn('startDaily', 'Start my go', 'lime') + link('back', 'Not now')}`); },
+  pause() { paused = true; sheet(`${title('Paused')}${btn('resume', 'Keep playing', 'lime')}${btn('psettings', 'Settings')}${mode === 'daily' ? '' : btn('again', 'Start again')}${link('quit', mode === 'daily' ? 'End my daily go' : 'Quit to menu')}`); },
+};
+function finish(why) {
+  if (result) return; const s = sim.score, best = store.get('best', 0); result = { s, why }; paused = true; Snd.st.playing = false; Snd.st.fever = false; bump('score', s, true); bump('big', sim.biggest, true); bump('speed', sim.stage, true); store.set('seen', true); firstRun = false;
+  const earn = Math.floor(s / 20); result.earn = earn; pay(earn); let head = 'Overflowed!', body = '', acts = ''; const stats = `<div class="stats"><div><b>${sim.popped}</b>popped</div><div><b>${sim.biggest}</b>biggest burst</div><div><b>${sim.bestChain}</b>in a row</div></div>`, got = earn ? `<p style="text-align:center"><b><i class="coin"></i> ${fmt(earn)}</b> coins earned</p>` : '';
+  if (mode === 'play') { const nb = s > best; if (nb) store.set('best', s); if (nb && s) head = 'New best!'; body = `<div class="big t">${fmt(s)}</div>${stats}${got}`; if (!used) acts = store.get('noads', false) ? btn('revive', 'Keep going', 'sun', 'Once per run. Clears the top of the pile') : btn('ad', 'Watch an ad to keep going', 'sun', 'Once per run. Clears the top of the pile'); acts += btn('again', 'Play again', 'lime') + `<div class="two">${btn('share', 'Share')}${btn('quit', 'Menu')}</div>`; }
+  if (mode === 'daily') { store.set('daily', { d: today(), score: s }); const l = dailyBoard(s), i = l.findIndex(p => p.me); head = i ? `You came ${i + 1}${['', 'nd', 'rd'][i] || 'th'}` : 'You won today!'; body = list(l) + '<p class="dim">Other scores are samples.</p>' + got; acts = btn('share', 'Share', 'lime') + link('quit', 'Menu'); }
+  { Snd.over(); view.bump(CX, 300, 1.2); } const mine = result; setTimeout(() => { if (result === mine && $('sheet').hidden) sheet(title(head) + body + acts); }, why === 'over' ? 1100 : 150);
+}
+function card() {
+  const c = document.createElement('canvas'), W = c.width = 1080, H = c.height = 1350, x = c.getContext('2d'), w = WORLDS[worldNow], k = v => `rgb(${v.map(a => a * 255 | 0)})`, g = x.createLinearGradient(0, 0, 0, H); w.c.forEach((v, i) => g.addColorStop(i / 2, k(v))); x.fillStyle = g; x.fillRect(0, 0, W, H); x.save(); x.translate(540, 620); x.fillStyle = 'rgba(255,255,255,.09)'; for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.beginPath(); x.moveTo(0, 0); x.lineTo(-130, -1300); x.lineTo(130, -1300); x.fill(); } x.restore();
+  { const i = document.createElement('canvas'); i.width = i.height = 800; view.icon(i, 0, { mood: 'happy', span: 76 }); x.drawImage(i, 140, 210); } [[1, 150, 930, -.2], [5, 340, 1000, .1], [2, 760, 1000, -.05], [4, 940, 920, .15], [3, 540, 1030, 0]].forEach(([t, a, b, r]) => { const i = document.createElement('canvas'); i.width = i.height = 330; view.icon(i, t, { ang: r, mood: 'happy' }); x.drawImage(i, a - 165, b - 165); });
+  view.word(x, mode === 'daily' ? 'Daily run' : 'Slime Drop', 540, 175, 120, '#fff', 960); view.word(x, fmt(result.s), 540, 1240, 170, '#fff', 960); view.word(x, `${sim.popped} slimes popped`, 540, 1315, 44, w.css, 960); return c;
+}
+let shot, saver; window.claude?.use?.('downloads').then(d => { saver = d; }).catch(() => { });
+const act = {
+  play: () => start('play'), again: () => start(mode), quit() { if (mode === 'daily' && !result) { sheet(''); finish('quit'); } else start('menu'); }, back() { sheet(''); if (mode === 'menu') home(); },
+  goals: () => S.goals(), looks: () => S.looks(), how: () => S.how(), settings: () => S.settings(), psettings: () => S.settings(), pauseBack: () => S.pause(), daily: () => S.daily(), startDaily: () => begin('daily'),
+  claim(b) { const k = +b.dataset.k, g = goals[k]; if (!g.done) return; pay(GOALS[g.i][3]); const open = GOALS.map((_, i) => i).filter(i => !goals.some(o => o.i === i)); goals[k] = { i: pick(open), p: 0 }; store.set('goals3', goals); Snd.coin(); S.goals(); },
+  look(b) { const k = b.dataset.k, i = LOOKS.findIndex(l => l[0] === k), cost = LOOKS[i][2]; if (!owned.includes(k)) { if (coins < cost) { $('lookmsg').textContent = `You need ${fmt(cost - coins)} more coins for ${LOOKS[i][1]}.`; Snd.bad(); return; } pay(-cost); owned.push(k); store.set('looks', owned); Snd.win(); } else Snd.coin(); look = k; store.set('look', k); view.mat = i; S.looks(); },
+  toggle(b) { const k = b.dataset.k; set[k] = !set[k]; save(); b.setAttribute('aria-checked', set[k]); Snd.set(set.sound); Snd.setMusic(set.music); view.calm = set.calm; if (k === 'buzz') buzz(30); }, noads(b) { const v = !store.get('noads', false); store.set('noads', v); b.setAttribute('aria-checked', v); }, redaily(b) { store.set('daily', {}); b.textContent = 'Daily reset'; }, gift(b) { pay(500); Snd.coin(); b.textContent = `${fmt(coins)} coins`; },
+  pause() { if (!result && !paused) S.pause(); }, resume() { paused = false; sheet(''); },
+  ad() { let n = 4; const go = () => { sheet(`<p class="dim" style="text-align:center">Pretend ad</p><div class="big t">${n}</div><p style="text-align:center">A real ad would play here for 15 to 30 seconds.</p>`); if (n-- <= 0) { act.revive(); return; } setTimeout(go, 1000); }; go(); },
+  revive() { used = true; pay(-result.earn); result = null; for (const b of sim.rescue()) view.spray(b, 9); Snd.burst(3, 6); view.bump(CX, 330, 1.2); view.call('Back in!', '#c4ff57'); Snd.st.playing = true; sim.cool = .9; paused = false; sheet(''); },
+  share() { shot = card(); sheet(`<img id="share" alt="Your score card" src="${shot.toDataURL('image/jpeg', .9)}">${saver ? btn('save', 'Save picture', 'lime') : ''}<p class="dim">${saver ? 'Then post it anywhere.' : 'Press and hold the picture to save it.'}</p>${link('quit', 'Menu')}`); },
+  async save(b) { try { await saver.save({ filename: 'slime-drop-score.png', data: await new Promise(r => shot.toBlob(r, 'image/png')) }); b.textContent = 'Saved'; } catch { b.textContent = 'Not saved. Press and hold the picture instead'; } },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { Snd.wake(); Snd.tap(); act[b.dataset.a](b); } });
+
+// ---------- input ----------
+const cv = $('fx'), can = () => mode !== 'menu' && !paused && !result, at = e => ({ x: (e.clientX * (view.w / innerWidth) - view.ox) / view.k, y: (e.clientY * (view.h1 / innerHeight) - view.oy) / view.k }), drop = () => { if (can()) sim.drop(aim); }; let held = null, from = null, prev = null;
+cv.addEventListener('pointerdown', e => { Snd.wake(); if (e.button) return; held = e.pointerId; try { cv.setPointerCapture(held); } catch { } const p = prev = at(e); from = { ...p, t: performance.now(), aim }; if (mode === 'menu') { if (Cast.pokeLogo(p.x, p.y, clock)) { Snd.land(1); return; } sim.poke(p.x, p.y, 62, (Math.random() - .5) * 200, 420); const b = sim.bodies.find(b => Math.hypot(b.cx - p.x, b.cy - p.y) < 38 * b.s); if (b) { b.pop = .02; b.size = 3; setTimeout(() => { b.size = 1; }, 900); Snd.land(1); view.sparks(p.x, p.y, 7, COL[b.type]); } } else if (e.pointerType === 'mouse') aim = p.x; });
+cv.addEventListener('pointermove', e => { const p = at(e); if (mode === 'menu') { if (held === e.pointerId && prev) sim.poke(p.x, p.y, 55, (p.x - prev.x) * 14, (p.y - prev.y) * 14); prev = p; return; } if (held == null && e.pointerType === 'mouse' || held === e.pointerId && Math.abs(p.x - from.x) > 5) aim = p.x; });
+cv.addEventListener('pointerup', e => { if (held !== e.pointerId) return; held = null; if (mode === 'menu') return; const p = at(e), dx = Math.abs(p.x - from.x), dy = p.y - from.y, q = performance.now() - from.t; if (q < 260 && dx < 12 && Math.abs(dy) < 12) { aim = p.x; drop(); } else if (dy > 42 && dy > dx * 1.6 && q < 500) { aim = from.aim; drop(); } else if (set.letgo) { aim = p.x; drop(); } });
+cv.addEventListener('pointercancel', () => { held = null; });
+const keys = {}; addEventListener('keydown', e => { if (e.target.closest?.('button,input')) return; Snd.wake(); keys[e.key] = 1; if ((e.key === ' ' || e.key === 'ArrowDown') && !e.repeat) { e.preventDefault(); drop(); } if (e.key === 'Escape' && mode !== 'menu') act[paused && !result ? 'resume' : 'pause'](); }); addEventListener('keyup', e => { delete keys[e.key]; });
+for (const n of ['pointerup', 'touchend', 'click']) addEventListener(n, Snd.wake, { passive: true }); // iPhones only allow sound once a finger lifts
+cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
+document.addEventListener('visibilitychange', () => { Snd.sleep(document.hidden); if (document.hidden && mode !== 'menu' && !paused && !result) S.pause(); }); addEventListener('contextmenu', e => { if (e.target.id !== 'share') e.preventDefault(); });
+
+// ---------- things that happen ----------
+const BIG = n => n >= 10 ? 'Ridiculous!' : n >= 8 ? 'Gooey!' : n >= 6 ? 'Juicy!' : '', ROW = ['', '', 'Double!', 'Triple!', 'Quad!', 'Unreal!'];
+const on = {
+  drop() { Snd.drop(); }, land({ b }) { Snd.land(b.s); if (b.s > 1.3) { view.bump(b.cx, b.cy, .8); } else if (!set.calm) view.shake = Math.max(view.shake, .8); },
+  rainbow({ b }) { Snd.rainbow(); view.sparks(b.cx, b.cy, 12, COL[b.type]); view.ring(b.cx, b.cy, [1, 1, 1], 70); },
+  burst(e) { const n = e.g.length, p = Math.min(1.5, .4 + n * .05 + (e.chain - 1) * .3); view.burst(e, p); Snd.burst(e.chain, n); buzz(e.chain > 1 ? [25, 25, 50] : 22); view.text('+' + fmt(e.pts), e.x, e.y, 26 + Math.min(18, n * 1.5), '#fff'); const w = e.chain > 1 ? ROW[Math.min(5, e.chain)] : BIG(n); if (w) view.call(w, WORLDS[worldNow].css); if (!set.calm) { stop = .05; if (e.chain > 1) slow = .38; } bump('pop', n); if (e.chain === 2) bump('chain', 1); if (mode === 'daily') store.set('daily', { d: today(), score: sim.score }); },
+  fever() { Snd.fever(); Snd.st.fever = true; view.call('Fever!', '#ffe04d', 300, 'Four is enough. Double points.'); view.bump(CX, 430, 1.4); bump('fever', 1); buzz([30, 30, 30, 30, 60]); }, feverend() { Snd.st.fever = false; },
+  boom(e) { for (const b of e.g) view.spray(b, 9, 1.4); view.sparks(e.x, e.y, 34, [1, .75, .25], 520); view.ring(e.x, e.y, [1, .8, .4], 200, 1); view.bump(e.x, e.y, 1.6); Snd.boom(); buzz(70); if (e.pts) view.text('+' + e.pts, e.x, e.y, 30, '#ffcf24'); if (!set.calm) stop = .07; bump('pop', e.g.length - 1); },
+  saved() { Snd.saved(); view.call('Phew!', '#c4ff57'); bump('saved', 1); }, over() { finish('over'); },
+};
+function events() { for (const e of sim.events) if (mode !== 'menu') on[e.e]?.(e); sim.events.length = 0; }
+function step(dt) {
+  if (mode === 'menu') { if (homeN < 15 && clock > homeAt) { homeAt = clock + .16; const t = homeN % 6, b = sim.add(t === 5 ? RAINBOW : t, [1.3, 1.15, 1.2, 1.2, 1.2, 1.1][t] * (.85 + Math.random() * .3), 50 + Math.random() * 300, -60 - Math.random() * 40, Math.random() * 1 - .5); b.id = homeN * 7 + 1; homeN++; } sim.step(); view.tick(sim, dt); events(); return; }
+  sim.aim = aim; sim.step(); view.tick(sim, dt);
+  if (sim.overT > .4 && !sim.over && clock > warnAt) { warnAt = clock + .45; Snd.warn(); buzz(15); }
+  if (sim.stage !== stageNow) { stageNow = sim.stage; const w = (Math.floor((stageNow - 1) / 2) + (mode === 'play' ? 0 : (hash(today()) >>> 0) % 5)) % 5; Snd.level(); if (w !== worldNow) { worldNow = w; view.world(w); Snd.st.world = w; document.documentElement.style.setProperty('--ac', WORLDS[w].css); view.call(WORLDS[w].n, WORLDS[w].css, 280, 'Faster now'); } else view.call('Speed ' + stageNow, '#fff', 280); }
+  Snd.st.heat = Math.min(9, stageNow - 1 + (sim.overT > 0 ? 2 : 0)); if (firstRun && sim.drops >= 3) { firstRun = false; store.set('seen', true); $('hand').hidden = $('tip').hidden = true; } events();
+}
+function hud(dt) {
+  shown += (sim.score - shown) * Math.min(1, dt * 10); if (sim.score - shown < 1) shown = sim.score; $('score').textContent = fmt(shown); const best = store.get('best', 0), sub = mode === 'daily' ? 'Daily run' : best ? sim.score > best ? 'New best!' : `Best ${fmt(best)}` : ''; if ($('sub').textContent !== sub) $('sub').textContent = sub;
+}
+let then = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const raw = (now - then) / 1000, dt = Math.min(.07, raw); then = now; if (raw < .3) view.pace(raw); const run = !paused || result || mode === 'menu'; if (run) clock += dt; if (stop > 0) stop -= dt; else if (run) { slow = Math.max(0, slow - dt); acc += dt * (slow > 0 ? .38 : 1); }
+  if (can()) aim += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 330 * dt; if (mode !== 'menu') aim = sim.clampX(aim); lean += ((aim - last) * .03 - lean) * .2; last = aim;
+  let n = 0; while (acc >= 1 / 60 && n++ < 4) { acc -= 1 / 60; if (result && mode !== 'menu') { view.tick(sim, 1 / 60); } else step(1 / 60); } if (n >= 4) acc = 0;
+  view.size(); view.draw(sim, { t: clock, home: mode === 'menu', aim: sim.over || result ? null : aim, lean, hud: true, look: mode === 'menu' && prev ? [prev.x, prev.y] : null }); if (mode !== 'menu') hud(dt);
+}
+const upright = matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)');
+const fit = () => { const g = getComputedStyle($('safe')), e = view.safe = ['Top', 'Right', 'Bottom', 'Left'].map(n => parseFloat(g['padding' + n]) || 0), w = innerWidth - e[1] - e[3], h = innerHeight - e[0] - e[2], k = Math.min(w / 410, h / 760), s = $('stage').style; s.width = 400 * k + 'px'; s.height = 760 * k + 'px'; s.fontSize = 16 * k + 'px'; s.left = e[3] + w / 2 + 'px'; s.top = e[0] + h / 2 + 'px'; view.size(); if (upright.matches && mode !== 'menu' && !paused && !result) S.pause(); };
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); window.visualViewport?.addEventListener('resize', fit); fit();
+start('menu'); view.draw(sim, { t: 0, home: true }); home(); document.fonts?.load('20px "Dela Gothic One"').catch(() => { }); requestAnimationFrame(frame);
+window.__sd = { get sim() { return sim; }, get mode() { return mode; }, get result() { return result; }, view, start };
+}

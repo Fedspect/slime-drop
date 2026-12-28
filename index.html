@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#160a2b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Slime Drop"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<title>Slime Drop</title>
+<meta name="description" content="Drop squishy slimes into the glass. Five touching go pop."><meta property="og:title" content="Slime Drop"><meta property="og:description" content="Drop squishy slimes into the glass. Five touching go pop."><meta property="og:type" content="website"><meta property="og:url" content="https://fedspect.github.io/slime-drop/"><meta property="og:image" content="https://fedspect.github.io/slime-drop/share.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#160a2b;--cream:#fff7e8;--sand:#f3e4cb;--sun:#ffcf24;--sun2:#d98a00;--pink:#ff3d7f;--pink2:#b80f4b;--sky:#3fc4ff;--sky2:#0a78b8;--lime:#a5ec2c;--lime2:#5a9a00;--ac:#ffe04d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;position:fixed;inset:0;width:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#02263a;color:#fff;font:600 16px/1.35 Outfit,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#gl,#fx{position:fixed;inset:0;width:100%;height:100%}#fx{touch-action:none}
+#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#turn{display:none;position:fixed;inset:0;z-index:9;background:var(--ink);place-content:center;justify-items:center;gap:14px;text-align:center;font-size:24px;padding:20px}#turn i{width:34px;height:60px;border:5px solid var(--lime);border-radius:9px;animation:turn 2s ease-in-out infinite}@keyframes turn{0%,20%{transform:rotate(90deg)}60%,100%{transform:none}}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){#turn{display:grid}}
+#stage{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none}
+#stage>*{position:absolute}
+button{font:inherit;font-weight:800;color:var(--ink);border:0;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.t{font-family:"Dela Gothic One",Impact,sans-serif;font-weight:400;line-height:1.05}
+.b{--c:var(--sand);--d:#c8ae86;background:var(--c);border-radius:1.15em;min-height:46px;padding:.5em .9em;font-size:1.06em;line-height:1.15;border:3px solid var(--ink);box-shadow:inset 0 .22em 0 #ffffff80,inset 0 -.28em 0 var(--d),0 .22em 0 var(--ink);transition:transform .08s,box-shadow .08s;width:100%}
+.b:active{transform:translateY(.2em) scale(.985);box-shadow:inset 0 .12em 0 #ffffff70,inset 0 -.12em 0 var(--d),0 0 0 var(--ink)}
+.b small{display:block;font-weight:600;font-size:max(13px,.76em);opacity:.86}.b:disabled{filter:saturate(.2) opacity(.6);cursor:default}
+.sun{--c:var(--sun);--d:var(--sun2)}.pink{--c:var(--pink);--d:var(--pink2);color:#fff}.sky{--c:var(--sky);--d:var(--sky2)}.lime{--c:var(--lime);--d:var(--lime2)}
+.link{background:none;min-height:44px;width:100%;color:inherit;text-decoration:underline;text-underline-offset:4px;font-size:max(15px,.95em)}
+#home{inset:0}#home>*{position:absolute}
+.pill{height:44px;border-radius:22px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:7px;padding:0 14px;font-weight:800;font-size:16px}
+.coin{width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#ffc21a 55%,#c97a00);box-shadow:inset 0 0 0 2px #0002;flex:none;display:inline-block;vertical-align:-3px}
+#play{left:4%;width:92%;top:60%;height:9.6%;font-size:1.95em;padding:0 0 .25em}
+#play small{font-family:Outfit;font-size:max(13px,.42em);margin-top:-2px;opacity:1}
+#modes{left:4%;right:4%;top:71.3%;height:14.6%;display:grid;grid-template-columns:repeat(2,1fr);gap:3.2%}
+#modes .b{padding:2.5em .2em .4em;font-size:1.1em;position:relative;height:100%;line-height:1.05}#modes canvas{position:absolute;left:50%;top:-1.5em;width:4.5em;height:4.5em;translate:-50% 0}
+#nav{left:4%;right:4%;bottom:1.4%;height:9%;background:var(--ink);border-radius:1.5em;display:grid;grid-template-columns:repeat(3,1fr);pointer-events:auto}
+#nav button{background:none;color:#fff;font-size:max(13px,.8em);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;padding:0}#nav svg{width:1.7em;height:1.7em;fill:none;stroke:var(--ac);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.dot{position:absolute;right:30%;top:10%;width:12px;height:12px;border-radius:50%;background:var(--pink);border:2px solid var(--ink)}
+#hud{inset:0}#hud>*{position:absolute}
+#score{left:15%;right:15%;top:4.6%;text-align:center;font-size:3.5em;-webkit-text-stroke:.26em var(--ink);paint-order:stroke fill}
+#sub{left:15%;right:15%;top:13.2%;text-align:center;font-size:max(14px,1.05em);-webkit-text-stroke:.28em var(--ink);paint-order:stroke fill}
+#pause{right:2%;top:1%;width:46px;height:46px;border-radius:50%;background:var(--ink);display:grid;place-items:center}#pause i{width:15px;height:16px;border:solid #fff;border-width:0 5px}
+#sheet{position:fixed!important;inset:0;display:grid;place-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#0b0420a8;pointer-events:auto;z-index:5}
+.card{width:100%;max-width:390px;background:var(--cream);color:var(--ink);border:4px solid var(--ink);border-radius:30px;padding:20px 17px 17px;display:grid;gap:12px;font-size:16px;box-shadow:0 9px 0 var(--ink);animation:in .28s cubic-bezier(.2,1.5,.5,1)}
+@keyframes in{from{transform:translateY(40px) scale(.92);opacity:0}}
+.card h2{margin:0;font-size:27px;text-wrap:balance}.card p{margin:0}.dim{font-size:14px;opacity:.74}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ol{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:15.5px}li{display:flex;gap:10px;padding:3px 11px;border-radius:10px;background:var(--sand);text-align:left}li span:nth-child(2){flex:1}li.me{background:var(--sun);font-weight:800}
+.big{font-size:56px;text-align:center}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;text-align:center}.stats div{background:var(--sand);border-radius:13px;padding:7px 3px;font-size:13px}.stats b{display:block;font-size:21px;line-height:1.1}
+.goal{background:var(--sand);border-radius:15px;padding:9px 12px}.goal i:not(.coin){display:block;height:13px;border-radius:7px;background:#00000022;overflow:hidden;margin-top:5px}.goal i:not(.coin)::after{content:"";display:block;height:100%;width:var(--w);background:var(--pink);border-radius:7px}.goal.done{background:var(--lime)}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.looks button{background:#271645;color:#fff;border-radius:18px;padding:7px 4px 9px;border:3px solid var(--ink);font-size:14px;line-height:1.2}.looks button[aria-pressed=true]{border-color:var(--pink);box-shadow:0 0 0 3px var(--pink)}.looks canvas{width:76px;height:76px;display:block;margin:auto;max-width:100%}
+.how{display:grid;grid-template-columns:58px 1fr;gap:7px 12px;align-items:center;font-size:15px;line-height:1.25}.how canvas{width:58px;height:58px;background:#271645;border-radius:17px}
+.row{display:flex;align-items:center;justify-content:space-between;background:var(--sand);border-radius:15px;padding:4px 6px 4px 14px;min-height:50px;width:100%;text-align:left;font-size:16px}.sw{width:54px;height:32px;border-radius:16px;background:#b8a888;position:relative;flex:none;transition:.15s}.sw::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s}[aria-checked=true] .sw{background:#4e9a00}[aria-checked=true] .sw::after{left:26px}
+#share{width:100%;border-radius:18px;display:block;-webkit-touch-callout:default}
+#toast{left:4%;right:4%;top:17.5%;display:grid;gap:6px;justify-items:center;z-index:6}#toast div{background:var(--lime);color:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:6px 15px;font-weight:800;animation:in .3s,out .3s 2.5s forwards}@keyframes out{to{opacity:0;transform:translateY(-16px)}}
+#hand{left:58%;top:40%;width:52px;height:52px;border-radius:50%;border:5px solid #fff;background:#ffffff55;animation:hand 2.2s ease-in-out infinite;translate:-50% 0}@keyframes hand{0%,100%{transform:translateX(-85px)}50%{transform:translateX(85px)}}
+#tip{left:22%;right:4%;top:50%;text-align:center;font-size:1.15em;line-height:1.25;-webkit-text-stroke:.28em var(--ink);paint-order:stroke fill}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="fx" aria-label="Slime Drop. Slimes drift down. Drag or use arrow keys to steer, tap or press space to drop."></canvas>
+<main id="stage">
+<div id="home" hidden></div>
+<div id="hud" hidden><div id="score" class="t">0</div><div id="sub"></div><button id="pause" data-a="pause" aria-label="Pause"><i></i></button><div id="hand" hidden></div><div id="tip" hidden></div></div>
+<div id="toast" aria-live="polite"></div>
+</main>
+<div id="sheet" hidden></div>
+<div id="safe"></div><div id="turn" class="t"><i></i>Turn your phone upright</div>
+<script src="sim.js"></script><script src="gl.js"></script><script src="cast.js"></script><script src="sound.js"></script><script src="view.js"></script><script src="game.js"></script><script src="title.js" async></script>
+</body></html>
