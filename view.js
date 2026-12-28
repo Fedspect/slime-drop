@@ -5,7 +5,7 @@ const css = (c, a = 1) => `rgba(${c.map(v => Math.round(Math.min(1, v) * 255))},
 class View {
   constructor(glc, fx) { this.glc = glc; this.fx = fx; this.c = fx.getContext('2d'); this.q = 1; this.slow = 0; this.calm = false; this.wa = 0; this.wb = 0; this.wipe = 2000; this.mat = 0; this.reset(); this.boot(); glc.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; }); glc.addEventListener('webglcontextrestored', () => this.boot()); }
   boot() { try { this.gl = new GL(this.glc); } catch (e) { this.gl = null; console.warn('Simple graphics:', e.message); } }
-  reset() { this.parts = []; this.pops = []; this.calls = []; this.wait = null; this.shake = 0; this.zoom = 0; this.fev = 0; this.shock = [0, 0, 9999, 0]; this.h = new Float32Array(22); this.hv = new Float32Array(22); this.juice = [...COL[0]]; this.juiceTo = COL[0]; this.was = new Map(); this.dealt = undefined; this.slide = 0; this.lv = 0; }
+  reset() { this.parts = []; this.pops = []; this.calls = []; this.wait = null; this.shake = 0; this.zoom = 0; this.fev = 0; this.shock = [0, 0, 9999, 0]; this.h = new Float32Array(22); this.hv = new Float32Array(22); this.was = new Map(); this.dealt = undefined; this.slide = 0; this.lv = 0; }
   world(i, now) { if (now) { this.wa = this.wb = i; this.wipe = 2000; return; } this.wa = this.wb; if (i === this.wb) return; this.wb = i; this.wipe = 0; }
   size() {
     const d = Math.min(devicePixelRatio || 1, 2) * this.q, W = innerWidth, H = innerHeight, w = Math.round(W * d), h = Math.round(H * d); if (this.w !== w || this.h1 !== h) { this.w = w; this.h1 = h; for (const c of [this.glc, this.fx]) { c.width = w; c.height = h; } }
@@ -19,7 +19,7 @@ class View {
   bump(x, y, p) { this.shock = [x, y, 0, p]; if (!this.calm) { this.zoom = Math.max(this.zoom, p * .035); this.shake = Math.max(this.shake, p * 7); } }
   spray(b, n, hot = 1, c = COL[b.type]) { for (let i = 0; i < n; i++) { const k = Math.floor(Math.random() * b.n), dx = b.x[k] - b.cx, dy = b.y[k] - b.cy, m = Math.random(); this.add({ x: b.cx + dx * m, y: b.cy + dy * m, vx: dx * 8 * hot * Math.random() + (Math.random() - .5) * 120, vy: dy * 8 * hot * Math.random() - 190 * Math.random(), g: 1150, r: 2.5 + Math.random() ** 2 * 10, c, wet: 1 }); } }
   sparks(x, y, n, c, sp = 260) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (.3 + Math.random()); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 120, drag: 2.5, k: 3, r: 8 + Math.random() * 13, c, life: .5 + Math.random() * .5 }); } }
-  burst(e, power) { for (const b of e.g) { this.spray(b, 11); this.add({ x: b.cx, y: b.cy, c: COL[b.type], k: 1, r: 70, life: .3, a: .3 }); } const c = COL[e.type]; if (e.type < 5) this.juiceTo = c; this.sparks(e.x, e.y, 14, [1, 1, .85], 330); this.ring(e.x, e.y, c, 150); this.bump(e.x, e.y, power); }
+  burst(e, power) { for (const b of e.g) { this.spray(b, 11); this.add({ x: b.cx, y: b.cy, c: COL[b.type], k: 1, r: 70, life: .3, a: .3 }); } const c = COL[e.type]; this.sparks(e.x, e.y, 14, [1, 1, .85], 330); this.ring(e.x, e.y, c, 150); this.bump(e.x, e.y, power); }
   splash(s, x, v) { const i = Math.round((x - s.L) / (s.R - s.L) * 21); for (let k = -1; k <= 1; k++) if (this.hv[i + k] !== undefined) this.hv[i + k] += v * (1 - Math.abs(k) * .4); }
   tick(s, dt) {
     for (const b of s.bodies) { // eases what you see towards the physics shape: hides tiny shakes, looks gooier
@@ -27,12 +27,11 @@ class View {
       const mx = b.cx - b.ux, my = b.cy - b.uy, f = Math.hypot(mx, my) < .8 ? .3 : 1, ax = b.ux + mx * f, ay = b.uy + my * f;
       for (let i = 0; i < b.n; i++) { const ox = b.dx[i] - b.ux, oy = b.dy[i] - b.uy; b.dx[i] = ax + ox + (b.x[i] - b.cx - ox) * .3; b.dy[i] = ay + oy + (b.y[i] - b.cy - oy) * .3; } b.ux = ax; b.uy = ay;
     }
-    if (s.level < 2) this.juice = [...this.juiceTo]; else this.juice = this.juice.map((v, i) => v + (this.juiceTo[i] - v) * Math.min(1, dt * 1.6)); // the goo turns the colour of what you popped
     const surf = s.surface, deep = s.level + s.surge > 5;
     for (const p of this.parts) { p.t += dt; p.vy += p.g * dt; if (p.drag) { p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.grow) p.r += (p.grow - p.r) * Math.min(1, dt * 9); if (p.wet && !s.toy) { if (p.y > 180) { if (p.x < s.L + p.r) { p.x = s.L + p.r; p.vx *= -.1; p.vy *= .94; } if (p.x > s.R - p.r) { p.x = s.R - p.r; p.vx *= -.1; p.vy *= .94; } } if (p.y > Math.min(surf, s.FLOOR)) { p.life = 0; if (deep) this.splash(s, p.x, p.r * 4); } } else if (p.y > 900) p.life = 0; }
     this.parts = this.parts.filter(p => p.t < p.life); for (const a of [this.pops, this.calls]) for (const p of a) p.t += dt; this.pops = this.pops.filter(p => p.t < 1.05); this.calls = this.calls.filter(p => p.t < (p.sub ? 2.2 : 1.15)); if (this.wait && !this.calls.some(p => p.sub)) { this.calls.push(this.wait); this.wait = null; }
     for (const b of s.bodies) { const u = b.b > surf; if (u && this.was.get(b.id) === false && deep) this.splash(s, b.cx, 110); this.was.set(b.id, u); }
-    const H = this.h, V = this.hv; for (let i = 0; i < 22; i++) V[i] = (V[i] + (((H[i - 1] ?? H[i]) + (H[i + 1] ?? H[i]) - 2 * H[i]) * 130 - H[i] * 26) * dt) * .955; for (let i = 0; i < 22; i++) H[i] = clamp(H[i] + V[i] * dt, -16, 16);
+    const H = this.h, V = this.hv; for (let i = 0; i < 22; i++) V[i] = (V[i] + (((H[i - 1] ?? H[i]) + (H[i + 1] ?? H[i]) - 2 * H[i]) * 170 - H[i] * 32) * dt) * .97; for (let i = 0; i < 22; i++) H[i] = clamp(H[i] + V[i] * dt, -16, 16);
     this.shake *= .004 ** dt; this.zoom *= .002 ** dt; this.shock[2] += 620 * dt; this.shock[3] *= .12 ** dt; this.wipe = Math.min(2000, this.wipe + 1100 * dt); if (this.wipe >= 2000) this.wa = this.wb; this.fev += ((s.feverT > 0 ? 1 : 0) - this.fev) * dt * 5;
   }
   scene(s, t, home) { const z = 1 + this.zoom, k = this.k * z, jx = this.shake > .2 ? (Math.random() - .5) * this.shake * k : 0, jy = this.shake > .2 ? (Math.random() - .5) * this.shake * k : 0; return { w: this.w, h: this.h1, k, ox: this.ox - (z - 1) * CX * this.k + jx, oy: this.oy - (z - 1) * 430 * this.k + jy, t, beat: this.calm ? 0 : Snd.beat(), fever: this.calm ? this.fev * .35 : this.fev, wa: this.wa, wb: this.wb, wipe: this.wipe, shock: this.calm ? [0, 0, 0, 0] : this.shock, mat: this.mat, cup: home ? [0, 400, 0, 760, 0] : [s.L, s.R, 170, s.FLOOR, s.CORNER] }; }
@@ -41,11 +40,11 @@ class View {
     const next = []; if (!home && o.hud) { if (this.dealt !== s.dealt) { this.slide = this.dealt === undefined ? 0 : 1; this.dealt = s.dealt; } this.slide *= .86; const k = this.slide, Y = [238, 303, 352, 392], Z = [.84, .6, .46, .2]; s.queue.slice(1, 4).forEach((q, i) => { const b = pose(q.type, q.s * (Z[i] + (Z[i + 1] - Z[i]) * k) * .92, 40, Y[i] + (Y[i + 1] - Y[i]) * k); next.push(b); }); }
     if (H) { H.dx = H.dy = null; const u = Math.min(1, (s.t - H.since) * 5), sway = Math.sin(t * 3) * .05 + clamp((o.lean || 0), -.3, .3); H.dx = new Float64Array(H.n); H.dy = new Float64Array(H.n); for (let i = 0; i < H.n; i++) { const x = H.x[i] - H.cx, y = H.y[i] - H.cy; H.dx[i] = H.cx + (x - y * sway) * u; H.dy[i] = H.cy + y * u * (1 + Math.sin(t * 5) * .02); } H.ux = H.cx; H.uy = H.cy; }
     if (G) {
-      G.begin(S); if (!home) { G.cup(S, 0); if (lv > .5) G.cup(S, 1, lv, this.h, this.juice); }
+      G.begin(S); if (!home) { G.cup(S, 0); if (lv > .5) G.cup(S, 1, lv, this.h); }
       for (const b of shown) G.disc(b.cx, b.cy, (b.size >= 4 ? 78 : 58) * b.s, COL[b.type], b.size >= 4 ? .13 + .05 * Math.sin(t * 7) : .03, 1); if (H) G.disc(H.cx, H.cy, 80, COL[H.type === BOMB ? 1 : H.type], .13, 1); G.flushDiscs(S);
       const seams = new Map(); for (const l of s.links) { if (l.a.bite > 0 || l.b.bite > 0) continue; const w = Math.min(1, l.age * 2.5); for (const b of [l.a, l.b]) { if (!seams.has(b)) seams.set(b, []); seams.get(b).push({ x: l.x, y: l.y, w }); } }
       for (const b of shown) G.body(b, { t, seams }); for (const l of s.links) if (!(l.a.bite > 0 || l.b.bite > 0)) G.neck(l, Math.min(1, l.age * 2)); if (H) G.body(H, { t }); G.flushBodies(S);
-      if (lv > .5) G.cup(S, 2, lv, this.h, this.juice);
+      if (lv > .5) G.cup(S, 2, lv, this.h);
       for (const b of next) G.body(b, { t }); G.flushBodies(S);
       for (const p of this.parts) { const u = p.t / p.life, a = p.a * (p.k ? (1 - u) : 1), st = p.wet ? Math.min(1.6, 1 + Math.abs(p.vy) / 900) : 1; G.disc(p.x, p.y, p.r / Math.sqrt(st), p.c, a, p.k, p.r * st); } G.flushDiscs(S);
     }
@@ -83,7 +82,7 @@ class View {
   }
   flat(c, list, lv, s, home) { // only used where WebGL is missing
     const w = WORLDS[this.wb].c, g = c.createLinearGradient(0, 0, 0, this.h1); w.forEach((k, i) => g.addColorStop(i / 2, css(k))); c.fillStyle = g; c.fillRect(0, 0, this.w, this.h1); c.setTransform(this.k, 0, 0, this.k, this.ox, this.oy); if (!home) { c.fillStyle = 'rgba(10,5,25,.6)'; c.fillRect(s.L, 176, s.R - s.L, s.FLOOR - 176); }
-    for (const b of list) { const X = b.dx || b.x, Y = b.dy || b.y; c.beginPath(); for (let i = 0; i <= b.n; i++) { const a = i % b.n, d = (i + 1) % b.n; c.quadraticCurveTo(X[a], Y[a], (X[a] + X[d]) / 2, (Y[a] + Y[d]) / 2); } c.fillStyle = css(COL[b.type]); c.fill(); } for (const p of this.parts) if (p.k === 0) { c.fillStyle = css(p.c); c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); } if (lv > 1) { c.fillStyle = css(this.juice, .45); c.beginPath(); c.roundRect(s.L, s.FLOOR - lv, s.R - s.L, lv, [0, 0, Math.min(lv, s.CORNER), Math.min(lv, s.CORNER)]); c.fill(); }
+    for (const b of list) { const X = b.dx || b.x, Y = b.dy || b.y; c.beginPath(); for (let i = 0; i <= b.n; i++) { const a = i % b.n, d = (i + 1) % b.n; c.quadraticCurveTo(X[a], Y[a], (X[a] + X[d]) / 2, (Y[a] + Y[d]) / 2); } c.fillStyle = css(COL[b.type]); c.fill(); } for (const p of this.parts) if (p.k === 0) { c.fillStyle = css(p.c); c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); } if (lv > 1) { c.fillStyle = 'rgba(40,170,245,.45)'; c.beginPath(); c.roundRect(s.L, s.FLOOR - lv, s.R - s.L, lv, [0, 0, Math.min(lv, s.CORNER), Math.min(lv, s.CORNER)]); c.fill(); }
   }
   icon(to, type, o = {}) { // a single slime on its own small canvas, for menus
     const px = Math.min(to.width, this.w, this.h1), c = to.getContext('2d'), k = px / (o.span || 84), b = pose(type, o.s || 1, px / 2 / k, px / 2 / k + (o.dy || 0), o.ang || 0); Object.assign(b, o.set); const W = to.width; c.clearRect(0, 0, W, W); const G = this.gl;

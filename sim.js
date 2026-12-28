@@ -10,10 +10,10 @@ const CFG = {
   POP_TIME: 0.38, COOLDOWN: 0.5, LOSE_TIME: 3,
   GOO: 5.8,                             // liquid height added per popped slime
   CHAIN_DRAIN: 7, CHAIN_WINDOW: 2.6, POUR: 5.5,
-  FLOAT: 2.1, MELT: 9, THICK: .93, CREEP: 1, RECOVER: 1.1, // MELT = how far matches sink together; THICK = how syrupy (lower is thicker)
+  FLOAT: 2.1, MELT: 9, THICK: .915, CREEP: 1, RECOVER: 1.1, // MELT = how far matches sink together; THICK = how syrupy (lower is thicker)
   RAINBOW_EVERY: 25,
-  BOUNCE: .34,                          // how much of a landing springs back as a hop (0 = none)
-  SOFT: .8, CLING: 90, SETTLE: 45, DRAG: .1, SAG: 9, // SOFT scales every slime's springiness; CLING = pull between matches; SETTLE/DRAG = how slow slimes come to rest; SAG = most a shape may settle
+  BOUNCE: .2,                           // how much of a landing springs back as a hop (0 = none)
+  SOFT: .75, CLING: 90, SETTLE: 45, DRAG: .1, SAG: 9, // SOFT scales every slime's springiness; CLING = pull between matches; SETTLE/DRAG = how slow slimes come to rest; SAG = most a shape may settle
 };
 const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2, i));
 const sup = (a, rx, ry, p) => { const c = Math.cos(a), s = Math.sin(a); return [rx * Math.sign(c) * Math.abs(c) ** (2 / p), ry * Math.sign(s) * Math.abs(s) ** (2 / p)]; };
