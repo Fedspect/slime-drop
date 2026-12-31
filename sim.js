@@ -38,9 +38,9 @@ const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed
 
 class Sim {
   constructor(seed, opt = {}) {
-    this.L = opt.L ?? CFG.L; this.R = opt.R ?? CFG.R; this.FLOOR = opt.FLOOR ?? CFG.FLOOR; this.CORNER = opt.CORNER ?? CFG.CORNER; this.toy = !!opt.toy;
+    this.L = opt.L ?? CFG.L; this.R = opt.R ?? CFG.R; this.FLOOR = opt.FLOOR ?? CFG.FLOOR; this.CORNER = opt.CORNER ?? CFG.CORNER; this.toy = !!opt.toy; this.teach = !!opt.teach;
     this.fever = 0; this.feverT = 0; this.close = 0; this.biggest = 0; this.fevers = 0;
-    this.rand = rng(seed); this.fx = rng(seed ^ 0x5bd1e995);
+    this.seed = seed; this.rand = rng(seed); this.fx = rng(seed ^ 0x5bd1e995);
     this.bodies = []; this.id = 0; this.t = 0; this.score = 0; this.popped = 0; this.drops = 0; this.dealt = 0;
     this.level = 0; this.held = null; this.aim = (this.L + this.R) / 2; this.pending = 0; this.surge = 0; this.surgeT = 0; this.slipT = 0; this.magT = 0; this.biteT = 0;
     this.chain = 0; this.bestChain = 0; this.lastBurst = -9; this.cool = 0; this.overT = 0; this.over = false;
@@ -55,10 +55,19 @@ class Sim {
     }
     this.dealt++;
     const s = .93 + this.rand() * .17;
-    const n = this.dealt;
+    const n = this.dealt; if (this.teach && n <= 9) return { type: [0, 0, 0, 2, 0, 0, 3, 1, 4][n - 1], s: 1 };
     if (n % CFG.RAINBOW_EVERY === 0) return { type: RAINBOW, s: 1 };
     if (n % 40 === 32) return { type: BOMB, s: 1 };
     return { type: this.bag.pop(), s };
+  }
+  save() {
+    const keep = ['t', 'score', 'popped', 'drops', 'level', 'pending', 'fever', 'feverT', 'biggest', 'fevers', 'chain', 'bestChain', 'lastBurst'], r = v => Math.round(v * 100) / 100, o = { seed: this.seed, teach: this.teach, dealt: this.dealt, b: this.bodies.map(b => [b.type, r(b.s), r(b.cx), r(b.cy), r(b.ang), [...b.x].map((v, i) => r(v - b.cx)), [...b.y].map((v, i) => r(v - b.cy)), b.rainbow ? 1 : 0, [...b.qx].map(r), [...b.qy].map(r)]) };
+    if (this.held) o.dy = r(this.held.cy); for (const k of keep) o[k] = this[k]; return o;
+  }
+  static load(o) {
+    const m = new Sim(o.seed, { teach: o.teach }); while (m.dealt < o.dealt) { m.queue.shift(); m.queue.push(m.deal()); }
+    for (const [type, s, x, y, ang, dx, dy, rb, qx, qy] of o.b) { const b = m.add(type, s, x, y, ang); b.x.set(dx.map(v => v + x)); b.y.set(dy.map(v => v + y)); b.qx.set(qx); b.qy.set(qy); b.rainbow = !!rb; b.hit = b.landed = true; b.born = o.t - 5; m.box(b); }
+    for (const k in o) if (!['seed', 'teach', 'dealt', 'b', 'dy'].includes(k)) m[k] = o[k]; return m;
   }
   add(type, s, x, y, ang = 0) {
     const T = TYPES[type], n = T.pts.length, c = Math.cos(ang), d = Math.sin(ang);

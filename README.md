@@ -11,5 +11,7 @@ Plain HTML and JavaScript with no build step. Serve this folder and open `index.
 - `sound.js` generated music and effects
 - `game.js` modes, screens, saving and input
 - `title.js` title animation frames, rendered in Blender by `tools/melt.py` (needs the Dela Gothic One font saved as `dela.ttf`)
+- `worlds.js` the five background worlds, rendered in Blender by `tools/worlds.py`
+- `sw.js` lets it open without internet
 
 Daily rivals, ads and purchases are simulated.

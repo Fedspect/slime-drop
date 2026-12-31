@@ -1,5 +1,5 @@
 // Lets Slime Drop open without internet. Built by build.sh, which fills in the version and the file list.
-const V = 'slime-drop-ec12dc3d', FILES = ['./', 'sim.js?v=9d783b71','gl.js?v=4872b6ba','cast.js?v=734a45f1','sound.js?v=f6533904','view.js?v=366cf441','game.js?v=7616a27e','title.js?v=76642fac', 'manifest.webmanifest', 'icon-192.png'];
+const V = 'slime-drop-007a4d14', FILES = ['./', 'sim.js?v=2f290146','gl.js?v=828c1729','cast.js?v=a16c4b3b','sound.js?v=f6533904','view.js?v=1e60e717','game.js?v=7ff91bea','worlds.js?v=a35d6582','title.js?v=76642fac', 'manifest.webmanifest', 'icon-192.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('slime-drop-') && n !== V).map(n => caches.delete(n)))).then(() => clients.claim())));
 const keep = (q, r) => { if (r.ok || r.type === 'opaque') { const c = r.clone(); caches.open(V).then(s => s.put(q, c)); } return r; };
