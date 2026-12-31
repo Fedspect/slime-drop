@@ -10,7 +10,7 @@ const WORLDS = [
   { n: 'Mushroom Meadow', ink: '#17492c', c: ['#0b2b24', '#2f7d2f', '#d9ee46'], a: '#fff04d', m: 3, root: 41, scale: [0, 2, 3, 7, 10] },
   { n: 'Midnight Candy', ink: '#321465', c: ['#1b0a45', '#8a2bb5', '#ff7cc0'], a: '#6ff3ff', m: 4, root: 46, scale: [0, 3, 5, 7, 10] },
 ].map(w => ({ ...w, c: w.c.map(hex), a: hex(w.a), css: w.a }));
-const LOOKS = [['jelly', 'Jelly', 0], ['candy', 'Candy swirl', 120], ['pearl', 'Pearl', 260], ['chrome', 'Liquid metal', 450], ['galaxy', 'Galaxy', 700], ['lava', 'Molten', 1000]];
+const LOOKS = [['jelly', 'Jelly', 0], ['candy', 'Candy swirl', 120], ['pearl', 'Pearl', 260], ['chrome', 'Liquid metal', 450], ['galaxy', 'Galaxy', 700], ['lava', 'Molten', 1000], ['soda', 'Fizzy soda', 350], ['sprinkle', 'Sprinkles', 180], ['glitter', 'Glitter', 550]];
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;
@@ -20,12 +20,12 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float box(vec2 p){vec2 c=vec2((u_cup.x+u_cup.y)*.5,(u_cup.z+u_cup.w)*.5),h=vec2((u_cup.y-u_cup.x)*.5,(u_cup.w-u_cup.z)*.5);vec2 q=abs(p-c)-h;float r=p.y>c.y?u_corner:0.;q+=r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 `;
 const QUAD = HEAD + `out vec2 p;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(q*2.-1.,0,1);p=vec2(q.x*u_res.x,(1.-q.y)*u_res.y);p=(p-u_view.xy)/u_view.z;}`;
-const BG = HEAD + `in vec2 p;out vec4 o;uniform sampler2D u_ia,u_ib;uniform vec2 u_has;uniform float u_fit;
+const BG = HEAD + `in vec2 p;out vec4 o;uniform sampler2D u_ia,u_ib;uniform vec2 u_has;uniform float u_fit,u_par;
 vec3 pic(sampler2D t,vec2 q){q=(q-vec2(200,560))/u_fit+vec2(200,560);vec2 k=vec2((q.x+400.)/1200.,(q.y+90.)/940.);return texture(t,clamp(k,.001,.999)).rgb;}
 void main(){vec2 q=p;vec2 sd=q-u_shock.xy;float sl=length(sd);q-=sd/max(sl,1.)*u_shock.w*26.*exp(-pow((sl-u_shock.z)/34.,2.));
  float w=smoothstep(u_wipe-50.,u_wipe+50.,length(q-vec2(234,430)));vec3 c0=mix(u_b[0],u_a[0],w),c1=mix(u_b[1],u_a[1],w),c2=mix(u_b[2],u_a[2],w),ac=mix(u_b[3],u_a[3],w);float m=w>.5?u_m.x:u_m.y;
  float a=atan(q.y-430.,q.x-234.);vec3 c;bool painted=w>.5?u_has.x>.5:u_has.y>.5;
- if(painted){vec2 v=q+vec2(sin(u_t*.23)*3.,0.);c=u_has.x>.5&&w>.001?pic(u_ia,v):vec3(0);if(w<.999)c=mix(u_has.y>.5?pic(u_ib,v):c1,c,w);}
+ if(painted){vec2 v=q+vec2(sin(u_t*.23)*3.+u_par*(1.-.55*smoothstep(480.,760.,q.y)),0.);c=u_has.x>.5&&w>.001?pic(u_ia,v):vec3(0);if(w<.999)c=mix(u_has.y>.5?pic(u_ib,v):c1,c,w);}
  else{float y=q.y/760.;c=mix(c0,c1,smoothstep(-.1,.75,y));c=mix(c,c2,smoothstep(.55,1.15,y)*.8);
  vec2 g=(q-vec2(234,400))/vec2(300,330);c+=c1*exp(-dot(g,g)*1.6)*(.36+.05*u_beat);
  float ray=pow(.5+.5*sin(a*9.+u_t*.25+ns(vec2(a*3.,u_t*.2))*3.),3.);c+=c2*ray*.10*(1.-smoothstep(200.,900.,length(q-vec2(234,430))));
@@ -85,6 +85,9 @@ void main(){if(u_corner>0.&&p.x>u_cup.x-8.&&p.y>u_cup.z&&box(p)>.5)discard;
  if(u_mat==3&&sp<2.5){vec3 R=reflect(vec3(0,0,-1),N);float hz=R.y*.9+.1*sin(R.x*6.);vec3 en=mix(vec3(.08,.09,.16),vec3(1.),smoothstep(-.05,-.35,hz));en=mix(en,vec3(.95),smoothstep(.35,.9,hz)*.6);en+=texture(u_bg,clamp(gl_FragCoord.xy/u_res+R.xy*.25,0.,1.)).rgb*.4;c=mix(b*1.15,vec3(1),.12)*en+pow(max(0.,1.-abs(hz+.02)*7.),2.)*b*.5+b*.18;}
  if(u_mat==4&&sp<2.5){vec2 k=u*2.+g.x*9.;float nb=ns(k*1.4+u_t*.08)*ns(k*3.-u_t*.05);vec3 sk=b*.20+b*nb*1.5+vec3(.9,.7,1.)*nb*nb*.8;vec2 sg=k*5.;float r=h1(floor(sg));float d=length(fract(sg)-.5);sk+=step(.72,r)*exp(-d*d*50.)*(.5+.5*sin(u_t*3.+r*50.))*1.6;c=sk+b*pow(1.-e,2.)*.9;}
  if(u_mat==5&&sp<2.5){float cr=abs(ns(u*3.4+g.x*9.+u_t*.06)-.5)*2.;float hot=smoothstep(.22,.0,cr);c=mix(b*.30+.03,mix(b*1.5,vec3(1.,.95,.6),.35),hot*(.8+.3*u_beat))+b*pow(1.-e,2.5)*.5;}
+ if(u_mat==6&&sp<2.5){c=mix(c,b*1.15+.16,.45);for(int L=0;L<2;L++){float z=L==0?4.:7.;vec2 k=u*z+g.x*17.;k.y+=u_t*(L==0?.55:.8);k.x+=sin(k.y*1.7+u_t)*.12;vec2 id=floor(k);float r=h1(id+float(L)*5.);float d=length(fract(k)-.5-(vec2(r,h1(id+2.7))-.5)*.4),R=.10+.14*r;c+=step(.42,r)*(smoothstep(R,R-.06,d)*.10+smoothstep(.07,.0,abs(d-R+.03))*.42)*smoothstep(.02,.35,e);}}
+ if(u_mat==7&&sp<2.5){c=mix(c,mix(b,vec3(1),.18),.35);vec2 k=u*3.9+g.x*11.;vec2 id=floor(k);float r=h1(id),r2=h1(id+6.3);vec2 f=fract(k)-.5-(vec2(r2,r)-.5)*.28;float an=r*6.283;f=mat2(cos(an),-sin(an),sin(an),cos(an))*f;float d=length(vec2(max(abs(f.x)-.17,0.),f.y))-.085;vec3 sc=r2<.34?vec3(1.):r2<.67?vec3(1.,.93,.45):vec3(.62,.95,1.);c=mix(c,c*.55,smoothstep(.06,-.02,d-.02)*.5*step(.2,r));c=mix(c,sc,smoothstep(.02,-.02,d)*step(.2,r)*smoothstep(.02,.2,e));}
+ if(u_mat==8&&sp<2.5){c=c*.86+b*.08;for(int L=0;L<2;L++){vec2 k=u*(L==0?13.:21.)+g.x*19.;vec2 id=floor(k);float r=h1(id+float(L)*3.);float d=length(fract(k)-.5);float tw=pow(.5+.5*sin(u_t*1.6+r*50.+dot(N.xy,vec2(5.,7.))),5.);c+=step(.38,r)*smoothstep(.42,.12,d)*(tw*1.1+.10)*mix(vec3(1.),b+.25,r);}}
  vec2 rf=gl_FragCoord.xy/u_res+vec2(N.x,-N.y)*.07;c=mix(c,texture(u_bg,rf).rgb*b*1.5+b*.35,(u_mat==0?.20:.10)*(1.-step(2.5,float(u_mat))));
  float fr=pow(1.-N.z,2.4);c+=mix(b,vec3(1),.4)*fr*.2*(1.-soft);
  vec3 H=normalize(L+vec3(0,0,1));float spc=pow(max(dot(N,H),0.),70.);vec2 wq=N.xy-vec2(-.42,-.60);vec2 wr=mat2(.86,-.5,.5,.86)*wq;float win=smoothstep(.05,-.02,length(max(abs(wr)-vec2(.17,.045),0.))-.055)*(.8+.2*smoothstep(-.12,.12,wr.x));float win2=smoothstep(.055,.03,length(N.xy-vec2(-.76,-.20)));c+=vec3(.9,.97,1.)*smoothstep(.72,.86,dot(N.xy,vec2(.55,.83)))*smoothstep(.02,.16,e)*.28*(1.-soft);c=mix(c,vec3(1),min(1.,win*.86+win2*.7+spc*.3)*(1.-soft*.8)*(u_mat==5?.35:1.));
@@ -110,7 +113,7 @@ class GL {
   paint(imgs) { const g = this.g; g.activeTexture(g.TEXTURE1); this.pics = imgs.map(im => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; }); g.activeTexture(g.TEXTURE0); }
   world(s) { // hands the painted worlds to the background, stretched only if the screen is wider or taller than the picture
     const g = this.g, u = this.pBg.u, A = this.pics[s.wa], B = this.pics[s.wb], x0 = -s.ox / s.k, x1 = (s.w - s.ox) / s.k, y0 = -s.oy / s.k, y1 = (s.h - s.oy) / s.k; g.uniform1i(u.u_ia, 1); g.uniform1i(u.u_ib, 2); g.uniform2f(u.u_has, A ? 1 : 0, B ? 1 : 0);
-    g.uniform1f(u.u_fit, Math.max(1, (200 - x0) / 594, (x1 - 200) / 594, (560 - y0) / 646, (y1 - 560) / 286)); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, A || this.tx0 || (this.tx0 = g.createTexture())); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, B || this.tx0 || (this.tx0 = g.createTexture())); g.activeTexture(g.TEXTURE0);
+    g.uniform1f(u.u_par, s.par || 0); g.uniform1f(u.u_fit, Math.max(1, (200 - x0) / 578, (x1 - 200) / 578, (560 - y0) / 646, (y1 - 560) / 286)); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, A || this.tx0 || (this.tx0 = g.createTexture())); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, B || this.tx0 || (this.tx0 = g.createTexture())); g.activeTexture(g.TEXTURE0);
   }
   vao(parts) { const g = this.g, a = g.createVertexArray(), b = g.createBuffer(), n = parts.reduce((x, p) => x + p[0], 0); g.bindVertexArray(a); g.bindBuffer(g.ARRAY_BUFFER, b); let o = 0; parts.forEach(([s], i) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, s, g.FLOAT, false, n * 4, o * 4); o += s; }); return { a, b }; }
   clear() { this.nv = 0; this.ni = 0; this.nd = 0; }
@@ -129,7 +132,7 @@ class GL {
   }
   neck(l, w) { // flat patch of goo that hides the seam between two matches
     const base = this.nv, v = this.v, c = COL[l.a.type], dx = l.b.cx - l.a.cx, dy = l.b.cy - l.a.cy, d = Math.hypot(dx, dy) || 1, ax = dx / d, ay = dy / d; let q = base * 17; if (base > 29000) return;
-    const put = (x, y, e) => { for (const z of [x, y, 0, 0, e, .9, 9, 9, c[0], c[1], c[2], l.a.size >= 4 ? .8 : .3, Math.min(.8, l.a.pop * 2.1), 0, 0, .5, 0]) v[q++] = z; }; put(l.x, l.y, 1); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832, u = Math.cos(a) * 12, s = Math.sin(a) * (5 + 14 * w); put(l.x + ax * u - ay * s, l.y + ay * u + ax * s, 0); } for (let i = 0; i < 14; i++) { this.i[this.ni++] = base; this.i[this.ni++] = base + 1 + i; this.i[this.ni++] = base + 1 + (i + 1) % 14; } this.nv = base + 15;
+    const put = (x, y, e) => { for (const z of [x, y, 0, 0, e, .9, 9, 9, c[0], c[1], c[2], l.a.size >= 4 ? .8 : .3, Math.min(.8, l.a.pop * 2.1), 0, 0, .5, 0]) v[q++] = z; }; put(l.x, l.y, 1); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832, u = Math.cos(a) * 10, s = Math.sin(a) * (4 + 7 * w); put(l.x + ax * u - ay * s, l.y + ay * u + ax * s, 0); } for (let i = 0; i < 14; i++) { this.i[this.ni++] = base; this.i[this.ni++] = base + 1 + i; this.i[this.ni++] = base + 1 + (i + 1) % 14; } this.nv = base + 15;
   }
   disc(x, y, r, c, a, k = 0, ry = r) { if (this.nd > 1390) return; const d = this.d; let q = this.nd++ * 54; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]) { d[q++] = x + i * r; d[q++] = y + j * ry; d[q++] = i; d[q++] = j; d[q++] = c[0]; d[q++] = c[1]; d[q++] = c[2]; d[q++] = a; d[q++] = k; } }
   use(P, s) { const g = this.g, u = P.u, r = (n, f, ...a) => u[n] !== undefined && g[f](u[n], ...a); g.useProgram(P.p); r('u_res', 'uniform2f', s.w, s.h); r('u_view', 'uniform3f', s.ox, s.oy, s.k); r('u_t', 'uniform1f', s.t % 900); r('u_beat', 'uniform1f', s.beat || 0); r('u_fever', 'uniform1f', s.fever || 0); const A = WORLDS[s.wa], B = WORLDS[s.wb]; r('u_a', 'uniform3fv', [...A.c.flat(), ...A.a]); r('u_b', 'uniform3fv', [...B.c.flat(), ...B.a]); r('u_m', 'uniform2f', A.m, B.m); r('u_wipe', 'uniform1f', s.wipe); r('u_shock', 'uniform4f', ...(s.shock || [0, 0, 0, 0])); const c = s.cup; r('u_cup', 'uniform4f', c[0], c[1], c[2], c[3]); r('u_corner', 'uniform1f', c[4]); r('u_bg', 'uniform1i', 0); r('u_mat', 'uniform1i', s.mat || 0); }
