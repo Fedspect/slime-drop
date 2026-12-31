@@ -37,8 +37,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #nav button{background:none;color:#fff;font-size:max(13px,.8em);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;padding:0}#nav svg{width:1.7em;height:1.7em;fill:none;stroke:var(--ac);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .dot{position:absolute;right:30%;top:10%;width:12px;height:12px;border-radius:50%;background:var(--pink);border:2px solid var(--ink)}
 #hud{inset:0}#hud>*{position:absolute}
-#score{left:15%;right:15%;top:4.6%;text-align:center;font-size:3.5em;-webkit-text-stroke:.26em var(--ink);paint-order:stroke fill}
+#score{left:15%;right:15%;top:3.1%;text-align:center;font-size:3.5em;-webkit-text-stroke:.26em var(--ink);paint-order:stroke fill}
 #sub{left:15%;right:15%;top:13.2%;text-align:center;font-size:max(14px,1.05em);-webkit-text-stroke:.28em var(--ink);paint-order:stroke fill}
+#combo{left:32%;right:32%;top:11.9%;height:9px;border-radius:5px;background:var(--ink);padding:2px}#combo::after{content:"";display:block;height:100%;width:var(--w);background:var(--ac);border-radius:3px}
+#ready{left:20%;right:4%;top:36%;text-align:center;font-size:6em;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill}
 #pause{right:2%;top:1%;width:46px;height:46px;border-radius:50%;background:var(--ink);display:grid;place-items:center}#pause i{width:15px;height:16px;border:solid #fff;border-width:0 5px}
 #sheet{position:fixed!important;inset:0;display:grid;place-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#0b0420a8;pointer-events:auto;z-index:5}
 .card{width:100%;max-width:390px;background:var(--cream);color:var(--ink);border:4px solid var(--ink);border-radius:30px;padding:20px 17px 17px;display:grid;gap:12px;font-size:16px;box-shadow:0 9px 0 var(--ink);animation:in .28s cubic-bezier(.2,1.5,.5,1)}
@@ -47,6 +49,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .two{display:grid;grid-template-columns:1fr 1fr;gap:9px}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 ol{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:15.5px}li{display:flex;gap:10px;padding:3px 11px;border-radius:10px;background:var(--sand);text-align:left}li span:nth-child(2){flex:1}li.me{background:var(--sun);font-weight:800}
 .big{font-size:56px;text-align:center}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;text-align:center}.stats div{background:var(--sand);border-radius:13px;padding:7px 3px;font-size:13px}.stats b{display:block;font-size:21px;line-height:1.1}
+.stats.four{grid-template-columns:repeat(4,1fr)}.mid{text-align:center}
 .goal{background:var(--sand);border-radius:15px;padding:9px 12px}.goal i:not(.coin){display:block;height:13px;border-radius:7px;background:#00000022;overflow:hidden;margin-top:5px}.goal i:not(.coin)::after{content:"";display:block;height:100%;width:var(--w);background:var(--pink);border-radius:7px}.goal.done{background:var(--lime)}
 .looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.looks button{background:#271645;color:#fff;border-radius:18px;padding:7px 4px 9px;border:3px solid var(--ink);font-size:14px;line-height:1.2}.looks button[aria-pressed=true]{border-color:var(--pink);box-shadow:0 0 0 3px var(--pink)}.looks canvas{width:76px;height:76px;display:block;margin:auto;max-width:100%}
 .how{display:grid;grid-template-columns:58px 1fr;gap:7px 12px;align-items:center;font-size:15px;line-height:1.25}.how canvas{width:58px;height:58px;background:#271645;border-radius:17px}
@@ -61,10 +64,10 @@ ol{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:15.5px}li{d
 <canvas id="gl"></canvas><canvas id="fx" aria-label="Slime Drop. Slimes drift down. Drag or use arrow keys to steer, tap or press space to drop."></canvas>
 <main id="stage">
 <div id="home" hidden></div>
-<div id="hud" hidden><div id="score" class="t">0</div><div id="sub"></div><button id="pause" data-a="pause" aria-label="Pause"><i></i></button><div id="hand" hidden></div><div id="tip" hidden></div></div>
+<div id="hud" hidden><div id="score" class="t">0</div><div id="sub"></div><div id="combo" hidden></div><div id="ready" class="t"></div><button id="pause" data-a="pause" aria-label="Pause"><i></i></button><div id="hand" hidden></div><div id="tip" hidden></div></div>
 <div id="toast" aria-live="polite"></div>
 </main>
 <div id="sheet" hidden></div>
 <div id="safe"></div><div id="turn" class="t"><i></i>Turn your phone upright</div>
-<script src="sim.js"></script><script src="gl.js"></script><script src="cast.js"></script><script src="sound.js"></script><script src="view.js"></script><script src="game.js"></script><script src="title.js" async></script>
-</body></html>
+<script src="sim.js?v=9d783b71"></script><script src="gl.js?v=4872b6ba"></script><script src="cast.js?v=734a45f1"></script><script src="sound.js?v=f6533904"></script><script src="view.js?v=366cf441"></script><script src="game.js?v=7616a27e"></script><script src="title.js?v=76642fac" async></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {});</script></body></html>

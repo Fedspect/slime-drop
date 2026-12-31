@@ -88,6 +88,17 @@ class Sim {
     let touch = b.b > this.FLOOR - 2 || (b.b > this.FLOOR - this.CORNER && (b.l < this.L + 14 || b.r > this.R - 14)); for (const o of this.bodies) if (!touch && o.l < b.r + 3 && b.l < o.r + 3 && o.t < b.b + 3 && b.t < o.b + 3 && this.gap(b, o, 3)) touch = true;
     if (touch) this.release(this.fall);
   }
+  // Where the held slime would touch down if dropped now, what it hits first, and how many matches it would join.
+  landing() {
+    const b = this.held; if (!b) return null; const { L, R, FLOOR: F, CORNER: K } = this; let dy = 1e9, on = null;
+    for (let i = 0; i < b.n; i++) { const x = b.x[i], u = x < L + K ? L + K - x : x > R - K ? x - R + K : 0, f = F - K + Math.sqrt(Math.max(0, K * K - u * u)); dy = Math.min(dy, f - b.y[i]); }
+    const drop = (p, q, sign, o) => { for (let i = 0; i < p.n; i++) { const x = p.x[i]; if (x < q.l || x > q.r) continue; for (let k = 0, j = q.n - 1; k < q.n; j = k++) { const x0 = q.x[j], x1 = q.x[k]; if (x0 > x === x1 > x) continue; const d = (q.y[j] + (q.y[k] - q.y[j]) * (x - x0) / (x1 - x0) - p.y[i]) * sign; if (d >= 0 && d < dy) { dy = d; on = o; } } } };
+    for (const o of this.bodies) if (o.l < b.r && b.l < o.r && o.b > b.t) { drop(b, o, 1, o); drop(o, b, -1, o); }
+    const type = b.type === RAINBOW ? (on ? on.type : -1) : b.type, roots = new Set(); let size = 1;
+    if (type < 5) { this.shift(b, 0, dy); for (const o of this.bodies) if (o.type === type && !roots.has(o.root) && o.l < b.r + 8 && b.l < o.r + 8 && o.t < b.b + 8 && b.t < o.b + 8 && this.gap(b, o, CFG.REACH + 2)) { roots.add(o.root); size += o.size; } this.shift(b, 0, -dy); }
+    return { dy, type, size, roots };
+  }
+  get comboLeft() { return this.chain ? Math.max(0, 1 - (this.t - this.lastBurst) / CFG.CHAIN_WINDOW) : 0; }
   release(v) { const b = this.held; this.held = null; this.queue.shift(); this.queue.push(this.deal()); b.vy.fill(v); b.born = this.t; this.bodies.push(b); this.drops++; this.cool = CFG.COOLDOWN; return b; }
   drop(x) { // let go early: it falls at full speed from where it is
     if (this.over || this.cool > 0) return null; if (!this.held) { this.aim = x; this.hold(); }
@@ -241,7 +252,7 @@ const lim = 12 * b.s * b.grow; // no point may stretch further than this, so it 
     return at;
   }
   match(pairs, dt) {
-    for (const b of this.bodies) { b.root = b; b.size = 1; if (b.hit && !b.landed) { b.landed = true; this.events.push({ e: 'land', b }); } }
+    for (const b of this.bodies) { b.root = b; b.size = 1; if (b.hit && !b.landed) { b.landed = true; b.oof = this.t; this.events.push({ e: 'land', b }); } }
     const find = b => { while (b.root !== b) b = b.root; return b; }, keep = new Map(this.links.map(l => [l.key, l])), links = [];
     for (let i = 0; i < pairs.length; i += 2) {
       let a = pairs[i], b = pairs[i + 1];
@@ -272,11 +283,11 @@ const lim = 12 * b.s * b.grow; // no point may stretch further than this, so it 
     this.chain = this.t - this.lastBurst < CFG.CHAIN_WINDOW ? this.chain + 1 : 1; this.lastBurst = this.t; this.bestChain = Math.max(this.bestChain, this.chain);
     const n = g.length, pts = (n * 10 + Math.max(0, n - CFG.MATCH) * 10) * (this.feverT > 0 ? 2 : 1); this.score += pts; this.biggest = Math.max(this.biggest, n); this.popped += n;
     let x = 0, y = 0; for (const b of g) { x += b.cx / n; y += b.cy / n; }
-    if (this.chain > 1) this.pending -= Math.min(this.level, CFG.CHAIN_DRAIN * this.chain); else this.pending += n * CFG.GOO * (1 + this.popped / 500);
+    const drain = this.chain > 1 ? Math.min(this.level, CFG.CHAIN_DRAIN * this.chain) : 0; if (this.chain > 1) this.pending -= drain; else this.pending += n * CFG.GOO * (1 + this.popped / 500);
     if (this.feverT <= 0 && !this.toy) { this.fever += n * .016 + (this.chain > 1 ? .1 : 0); if (this.fever >= 1) { this.fever = 1; this.feverT = 9; this.fevers++; this.events.push({ e: 'fever' }); } }
     this.after = g;
     for (const b of this.bodies) if (!g.includes(b)) { const d = Math.hypot(b.cx - x, b.cy - y); if (d < 170) { const f = (1 - d / 170) * 120; for (let i = 0; i < b.n; i++) { b.vx[i] += (b.cx - x) / (d || 1) * f; b.vy[i] += (b.cy - y) / (d || 1) * f; } } }
-    this.events.push({ e: 'burst', g, x, y, pts, chain: this.chain, type: g[0].type });
+    this.events.push({ e: 'burst', g, x, y, pts, chain: this.chain, drain, type: g[0].type });
   }
   danger(dt) {
     let up = false; for (const b of this.bodies) { b.high = b.t < CFG.LINE && this.t - b.born > 1.4; if (b.high) up = true; }
