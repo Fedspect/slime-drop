@@ -33,18 +33,19 @@ const dummy = new Sim(1); let pid = 0;
 function pose(type, s, x, y, ang = 0) { const b = dummy.add(type, s, x, y, ang); dummy.bodies.length = 0; dummy.box(b); b.id = type + 1; return b; }
 
 // The title: a looping Blender render of puffy slime letters (title.js, made by source/bubble.py), with a live face on the slime that plays the O.
-// It is a big file, so it arrives after the game has started.
-const O = { x: 236.37, y: 180.8 }, film = []; let filmReady = false, asked = 0, t0 = null, seen = 0; const jolt = { t: -9, x: 0 };
+// It is a big file, so it arrives after the game has started. Until then the first frame (title0.js) stands in, and the loop picks up from it.
+const O = { x: 236.37, y: 180.8 }, film = []; let filmReady = false, still = null, roll = null, t0 = null, seen = 0; const jolt = { t: -9, x: 0 };
 const loadFilm = () => Promise.all((window.TITLE || []).map(async (src, i) => { const im = new Image(); im.src = src; await im.decode(); film[i] = window.createImageBitmap ? await createImageBitmap(im) : im; })).then(() => { filmReady = film.length > 0; }).catch(e => console.warn('Title:', e.message));
 if (window.TITLE) loadFilm();
+{ const im = new Image(); im.src = window.TITLE0; im.decode().then(() => { still = im; }).catch(() => { }); }
 function logo(c, t) {
-  if (!filmReady) { asked = asked || performance.now(); if (performance.now() - asked > 1500) { c.save(); c.font = '66px "Dela Gothic One",Impact,sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = INK; for (const [w, y, f] of [['Slime', 125, '#8df03a'], ['Drop', 200, '#fff']]) { c.strokeText(w, 200, y); c.fillStyle = f; c.fillText(w, 200, y); } c.restore(); } return; } if (t0 === null || t < seen || t - seen > .5) { t0 = t; jolt.t = -9; } seen = t;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, shot = calm ? 0 : Math.floor(t * 13) % film.length, im = film[shot], ride = 1.8 * Math.sin(Math.PI * 2 * shot / film.length - 3.2), T = t - t0, fall = calm ? 1 : Math.min(1, T / .38), since = calm ? 9 : T - .38, wob = since > 0 ? Math.exp(-since * 3.6) * Math.cos(since * 15) * .2 : 0, up = (1 - fall * fall) * 330, foot = 262, sy = 1 - wob, sx = 1 + wob * .35, j = t - jolt.t;
+  if (!still && !filmReady) return; if (t0 === null || t < seen || t - seen > .5) { t0 = t; jolt.t = -9; } seen = t;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, shot = calm || !filmReady ? 0 : Math.floor(Math.max(0, t - (roll ??= t)) * 13) % film.length, im = filmReady ? film[shot] : still, ride = 1.8 * Math.sin(Math.PI * 2 * shot / (film.length || 1) - 3.2), T = t - t0, fall = calm ? 1 : Math.min(1, T / .38), since = calm ? 9 : T - .38, wob = since > 0 ? Math.exp(-since * 3.6) * Math.cos(since * 15) * .2 : 0, up = (1 - fall * fall) * 330, foot = 262, sy = 1 - wob, sx = 1 + wob * .35, j = t - jolt.t;
   c.save(); c.translate(200, foot - up); c.scale(sx, sy); c.translate(-200, -foot);
   const push = x => { const d = Math.abs(x - jolt.x), w = j - d / 420; return w > 0 ? Math.sin(w * 15) * Math.exp(-w * 3.8 - d * .006) * 15 : 0; };
   if (j < 1.6) { const n = 200, w = 400 / n, sw = im.width / n; for (let i = 0; i < n; i++) { const x = i * w; c.drawImage(im, i * sw, 0, Math.min(sw + 1, im.width - i * sw), im.height, x, 40 + push(x + w / 2), Math.min(w + w / sw, 400 - x), 240); } } else c.drawImage(im, 0, 40, 400, 240); // a poke sends a ripple through the goo
   const b = pose(0, 1.24, O.x, O.y + ride - 1 + (j < 1.6 ? push(O.x) : 0)); b.sweet = true; b.id = 3; b.size = 3; face(c, b, t, null, j < .45 && Math.abs(jolt.x - O.x) < 45 ? 'pop' : fall < 1 ? 'panic' : 'happy'); c.restore();
 }
-function pokeLogo(x, y, t) { if (!filmReady || y < 58 || y > 255 || x < 25 || x > 378) return false; jolt.t = t; jolt.x = x; return true; }
+function pokeLogo(x, y, t) { if (!still && !filmReady || y < 58 || y > 255 || x < 25 || x > 378) return false; jolt.t = t; jolt.x = x; return true; }
 window.Cast = { face, pose, logo, loadFilm, pokeLogo, CAST, INK, squash };
 })();
