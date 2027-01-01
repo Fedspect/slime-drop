@@ -18,7 +18,7 @@ function face(c, b, t, look, moodIn) {
   };
   const mouth = (y, w, k = 1) => { c.fillStyle = c.strokeStyle = INK; c.lineWidth = 2.8; c.beginPath(); if (mood === 'panic') { c.ellipse(0, y + 1, w * .55, w * .75, 0, 0, TAU); c.fill(); } else if (mood === 'happy' || mood === 'pop') { c.moveTo(-w, y - 2); c.quadraticCurveTo(0, y - .5, w, y - 2); c.quadraticCurveTo(w * .8, y + w * 1.25, 0, y + w * 1.25); c.quadraticCurveTo(-w * .8, y + w * 1.25, -w, y - 2); c.fill(); c.fillStyle = '#ff6f91'; c.beginPath(); c.ellipse(0, y + w * .92, w * .5, w * .32, 0, 0, TAU); c.fill(); } else { c.moveTo(-w * .75, y); c.quadraticCurveTo(0, y + 5 * k, w * .75, y); c.stroke(); } };
   const cheek = (x, y) => { c.fillStyle = T === 0 ? 'rgba(255,245,140,.5)' : 'rgba(255,130,165,.45)'; c.beginPath(); c.ellipse(x, y, 4.6, 2.9, 0, 0, TAU); c.fill(); }, brow = (x, y, w, a) => { c.save(); c.translate(x, y); c.rotate(a); c.strokeStyle = INK; c.lineWidth = 3.6; c.beginPath(); c.moveTo(-w, 0); c.lineTo(w, 0); c.stroke(); c.restore(); }, tooth = (x, y, h, w = 2.7) => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - w, y); c.lineTo(x + w, y); c.lineTo(x, y + h); c.fill(); };
-  if (T === 0) { eye(0, -5, 11.5, .28); mouth(13, 7); cheek(-15, 8); cheek(15, 8); }
+  if (T === 0) { eye(0, -5, 11.5, b.sweet ? 0 : .28); mouth(13, 7); cheek(-15, 8); cheek(15, 8); }
   else if (T === 1) { eye(-9.5, -4, 6.8, .3); eye(9.5, -4, 6.8, .3); brow(-10, -13.5, 6, .34); brow(10, -13.5, 6, -.34); mouth(11, 10, -.7); tooth(-6, 11, -6.5); tooth(6, 11, -6.5); }
   else if (T === 2) { eye(-14, -3, 6.6, .56); eye(14, -3, 6.6, .56); mouth(7, 5); cheek(-24, 4); cheek(24, 4); }
   else if (T === 3) { eye(-8, 0, 6.2); eye(8, 0, 6.2); mouth(11, 7.5); tooth(4, 11.5, 6.5); brow(8, -9.5, 5, -.25); }
@@ -32,18 +32,18 @@ function face(c, b, t, look, moodIn) {
 const dummy = new Sim(1); let pid = 0;
 function pose(type, s, x, y, ang = 0) { const b = dummy.add(type, s, x, y, ang); dummy.bodies.length = 0; dummy.box(b); b.id = type + 1; return b; }
 
-// The title: a looping Blender render of melting goo (title.js), with a live face on the slime that plays the O.
+// The title: a looping Blender render of puffy slime letters (title.js, made by source/bubble.py), with a live face on the slime that plays the O.
 // It is a big file, so it arrives after the game has started.
-const O = { x: 239.17, y: 185.8 }, film = []; let filmReady = false, asked = 0, t0 = null, seen = 0; const jolt = { t: -9, x: 0 };
+const O = { x: 236.37, y: 180.8 }, film = []; let filmReady = false, asked = 0, t0 = null, seen = 0; const jolt = { t: -9, x: 0 };
 const loadFilm = () => Promise.all((window.TITLE || []).map(async (src, i) => { const im = new Image(); im.src = src; await im.decode(); film[i] = window.createImageBitmap ? await createImageBitmap(im) : im; })).then(() => { filmReady = film.length > 0; }).catch(e => console.warn('Title:', e.message));
 if (window.TITLE) loadFilm();
 function logo(c, t) {
-  if (!filmReady) { asked = asked || performance.now(); if (performance.now() - asked > 1500) { c.save(); c.font = '66px "Dela Gothic One",Impact,sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = INK; for (const [w, y, f] of [['Slime', 125, '#a5ec2c'], ['Drop', 200, '#fff7e8']]) { c.strokeText(w, 200, y); c.fillStyle = f; c.fillText(w, 200, y); } c.restore(); } return; } if (t0 === null || t < seen || t - seen > .5) { t0 = t; jolt.t = -9; } seen = t;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, im = film[calm ? 0 : Math.floor(t * 13) % film.length], T = t - t0, fall = calm ? 1 : Math.min(1, T / .38), since = calm ? 9 : T - .38, wob = since > 0 ? Math.exp(-since * 3.6) * Math.cos(since * 15) * .2 : 0, up = (1 - fall * fall) * 330, foot = 262, sy = 1 - wob, sx = 1 + wob * .35, j = t - jolt.t;
+  if (!filmReady) { asked = asked || performance.now(); if (performance.now() - asked > 1500) { c.save(); c.font = '66px "Dela Gothic One",Impact,sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = INK; for (const [w, y, f] of [['Slime', 125, '#8df03a'], ['Drop', 200, '#fff']]) { c.strokeText(w, 200, y); c.fillStyle = f; c.fillText(w, 200, y); } c.restore(); } return; } if (t0 === null || t < seen || t - seen > .5) { t0 = t; jolt.t = -9; } seen = t;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, shot = calm ? 0 : Math.floor(t * 13) % film.length, im = film[shot], ride = 1.8 * Math.sin(Math.PI * 2 * shot / film.length - 3.2), T = t - t0, fall = calm ? 1 : Math.min(1, T / .38), since = calm ? 9 : T - .38, wob = since > 0 ? Math.exp(-since * 3.6) * Math.cos(since * 15) * .2 : 0, up = (1 - fall * fall) * 330, foot = 262, sy = 1 - wob, sx = 1 + wob * .35, j = t - jolt.t;
   c.save(); c.translate(200, foot - up); c.scale(sx, sy); c.translate(-200, -foot);
   const push = x => { const d = Math.abs(x - jolt.x), w = j - d / 420; return w > 0 ? Math.sin(w * 15) * Math.exp(-w * 3.8 - d * .006) * 15 : 0; };
   if (j < 1.6) { const n = 200, w = 400 / n, sw = im.width / n; for (let i = 0; i < n; i++) { const x = i * w; c.drawImage(im, i * sw, 0, Math.min(sw + 1, im.width - i * sw), im.height, x, 40 + push(x + w / 2), Math.min(w + w / sw, 400 - x), 240); } } else c.drawImage(im, 0, 40, 400, 240); // a poke sends a ripple through the goo
-  const b = pose(0, 1.1, O.x, O.y - 1 + (j < 1.6 ? push(O.x) : 0)); b.id = 3; b.size = 3; face(c, b, t, null, j < .45 && Math.abs(jolt.x - O.x) < 45 ? 'pop' : fall < 1 ? 'panic' : 'happy'); c.restore();
+  const b = pose(0, 1.24, O.x, O.y + ride - 1 + (j < 1.6 ? push(O.x) : 0)); b.sweet = true; b.id = 3; b.size = 3; face(c, b, t, null, j < .45 && Math.abs(jolt.x - O.x) < 45 ? 'pop' : fall < 1 ? 'panic' : 'happy'); c.restore();
 }
 function pokeLogo(x, y, t) { if (!filmReady || y < 58 || y > 255 || x < 25 || x > 378) return false; jolt.t = t; jolt.x = x; return true; }
 window.Cast = { face, pose, logo, loadFilm, pokeLogo, CAST, INK, squash };

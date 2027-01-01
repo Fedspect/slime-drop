@@ -1,5 +1,5 @@
 // Lets Slime Drop open without internet. Built by build.sh, which fills in the version and the file list.
-const V = 'slime-drop-ea87f15a', FILES = ['./', 'sim.js?v=8c824290','gl.js?v=77fa4506','cast.js?v=a16c4b3b','sound.js?v=8b0e1df2','view.js?v=4c9420f6','game.js?v=9a42d197','worlds.js?v=a35d6582','title.js?v=76642fac', 'manifest.webmanifest', 'icon-192.png'];
+const V = 'slime-drop-3e9c3035', FILES = ['./', 'sim.js?v=8c824290','gl.js?v=77fa4506','cast.js?v=e64324ce','sound.js?v=8b0e1df2','view.js?v=4c9420f6','game.js?v=9a42d197','worlds.js?v=a35d6582','title.js?v=e40fd815', 'manifest.webmanifest', 'icon-192.png'];
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); });
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('slime-drop-') && n !== V).map(n => caches.delete(n)))).then(() => clients.claim())));
 const keep = (q, r) => { if (r.ok || r.type === 'opaque') { const c = r.clone(); caches.open(V).then(s => s.put(q, c)); } return r; };
