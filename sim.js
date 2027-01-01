@@ -265,8 +265,9 @@ const lim = 12 * b.s * b.grow; // no point may stretch further than this, so it 
       if (at) links.push({ key, a, b, x: at[0], y: at[1], seen: this.t, age: old ? old.age + dt : 0 });
       else if (old && this.t - old.seen < .16) links.push(old);
     }
-    this.links = links;
-    for (const l of links) { const a = find(l.a), b = find(l.b); if (a !== b) { b.root = a; a.size += b.size; } }
+    this.links = links; const met = [];
+    for (const l of links) { const a = find(l.a), b = find(l.b); if (a !== b) { b.root = a; a.size += b.size; if (!keep.has(l.key) && this.t - Math.max(l.a.met || -9, l.b.met || -9) > .6) met.push(l); } }
+    for (const l of met) { l.a.met = l.b.met = this.t; this.events.push({ e: 'join', a: l.a, b: l.b, x: l.x, y: l.y, n: find(l.a).size }); } // two matches just stuck together
     const groups = new Map();
     for (const b of this.bodies) { const r = find(b); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(b); }
     let gone = null;

@@ -31,6 +31,7 @@ window.Snd = {
   set(v) { on = v; if (sfx) sfx.gain.value = v ? .34 : 0; }, setMusic(v) { music = v; if (mus) mus.gain.value = v ? .2 : 0; },
   tap() { tone(420, 620, .06, .16); }, drop() { tone(520, 180, .14, .2); hiss(900, .1, .16, 0, sfx, 'bandpass', 300); }, land(s) { tone(170 / s, 58, .15, .4); hiss(420, .1, .35, 0, sfx, 'lowpass', 160); },
   burst(ch, n) { hiss(1500, .35, .7, 0, sfx, 'bandpass', 260, 2.5); run([0, 1, 2, 3, 4].slice(0, Math.min(5, n)).map(k => k + Math.min(8, (ch - 1) * 2)), .045, .24); tone(110, 40, .3, .5); if (ch > 1) hiss(6000, .5, .22, 0, sfx, 'highpass', 9000); },
+  join(n) { if (live()) { mallet(note(n - 2) / 2, .13); bubble(260 + n * 50, .12); } },
   rainbow() { run([0, 2, 4, 5, 7], .05, .15); }, boom() { tone(120, 28, .7, .9); hiss(900, .6, .9, 0, sfx, 'lowpass', 90); }, tick() { tone(880, 700, .04, .2); }, warn() { tone(230, 150, .14, .5); },
   win() { run([0, 2, 4, 5, 7, 9], .08, .24); }, fever() { run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], .04, .2); }, level() { run([0, 4, 5], .09, .22); }, over() { run([7, 5, 4, 2, 0], .14, .26); tone(140, 36, .9, .5); }, bad() { tone(260, 60, .4, .4); }, coin() { mallet(988, .16); if (live()) mallet(1318, .16, ac.currentTime + .08); }, saved() { run([4, 5, 7], .07, .24); },
 };

@@ -108,6 +108,7 @@ document.addEventListener('visibilitychange', () => { Snd.sleep(document.hidden)
 const BIG = n => n >= 10 ? 'Ridiculous!' : n >= 8 ? 'Gooey!' : n >= 6 ? 'Juicy!' : '', ROW = ['', '', 'Double!', 'Triple!', 'Quad!', 'Unreal!'];
 const on = {
   drop() { Snd.drop(); }, land({ b }) { Snd.land(b.s); if (b.s > 1.3) { view.bump(b.cx, b.cy, .8); } else if (!set.calm) view.shake = Math.max(view.shake, .8); if (sim.drops && clock - tapAt > .1) { tapAt = clock; buzz(8); } },
+  join(e) { if (e.n > 4 || e.a.pop > 0) return; e.a.jig = e.b.jig = .45; Snd.join(e.n); },
   rainbow({ b }) { bump('copy', 1); Snd.rainbow(); view.sparks(b.cx, b.cy, 12, COL[b.type]); view.ring(b.cx, b.cy, [1, 1, 1], 70); },
   burst(e) { const n = e.g.length, p = Math.min(1.5, .4 + n * .05 + (e.chain - 1) * .3); view.burst(e, p); Snd.burst(e.chain, n); buzz(e.chain > 1 ? [25, 25, 50] : 22); view.text('+' + fmt(e.pts), e.x, e.y, 26 + Math.min(18, n * 1.5), '#fff'); const w = e.chain > 1 ? ROW[Math.min(5, e.chain)] : BIG(n); if (w) view.call(w, WORLDS[worldNow].css); if (e.drain > 2 && !view.pops.some(q => q.s === 'Water down')) view.text('Water down', CX, sim.surface + 60, 24, '#8fe3ff'); if (!set.calm) { stop = .05; if (e.chain > 1) slow = .38; } bump('pop', n); bump('row', e.chain, true); if (e.drain > 1) bump('drain', 1); bump('cold', sim.popped, true); if (e.chain === 2) bump('chain', 1); if (mode === 'daily') store.set('daily', { d: today(), score: sim.score }); },
   fever() { Snd.fever(); Snd.st.fever = true; view.call('Fever!', '#ffe04d', 300, 'Four is enough. Double points.'); view.bump(CX, 430, 1.4); bump('fever', 1); buzz([30, 30, 30, 30, 60]); }, feverend() { Snd.st.fever = false; },
@@ -126,6 +127,7 @@ function step(dt) {
   Snd.st.heat = Math.min(9, stageNow - 1 + (sim.overT > 0 ? 2 : 0)); if (firstRun && mode === 'play') teach(); events(); if (!cheer && sim.score > (cheerAt || 1e9)) { cheer = true; Snd.win(); buzz([30, 40, 80]); view.call('New best!', '#ffe04d', 280, 'Everything from here is a record'); view.party(); }
 }
 function hud(dt) {
+  $('tip').style.opacity = sim.overT > .4 ? 0 : ''; // the countdown needs that spot
   shown += (sim.score - shown) * Math.min(1, dt * 10); if (sim.score - shown < 1) shown = sim.score; $('score').textContent = fmt(shown); const left = sim.over || result ? 0 : sim.comboLeft; $('combo').hidden = !left; if (left) $('combo').style.setProperty('--w', left * 100 + '%'); const best = store.get('best', 0), sub = left ? sim.chain > 1 ? `Combo ${sim.chain}! Keep going` : 'Burst again for a combo' : mode === 'daily' ? 'Daily run' : best ? sim.score > best ? 'New best!' : `Best ${fmt(best)}` : ''; if ($('sub').textContent !== sub) $('sub').textContent = sub;
 }
 let then = performance.now(), acc = 0;
